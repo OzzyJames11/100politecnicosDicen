@@ -1,6 +1,24 @@
-export interface Respuesta { texto: string; puntos: number; }
-export interface Pregunta { id: number; pregunta: string; respuestas: Respuesta[]; }
-export interface Corpus { preguntas: Pregunta[]; }
+// export interface Respuesta { texto: string; puntos: number; }
+// export interface Pregunta { id: number; pregunta: string; respuestas: Respuesta[]; }
+// export interface Corpus { preguntas: Pregunta[]; }
+
+// ── Contrato del JSON de preguntas ─────────────────────────
+export interface Respuesta {
+  readonly texto: string;
+  readonly puntos: number;
+}
+
+export interface Pregunta {
+  readonly id: number;
+  readonly pregunta: string;
+  readonly respuestas: readonly Respuesta[];
+}
+
+export interface Corpus {
+  readonly preguntas: readonly Pregunta[];
+}
+
+export type LoadStatus = 'loading' | 'ready' | 'error';
 
 export type TeamId = 'A' | 'B';
 export type Role = 'host' | 'viewer';

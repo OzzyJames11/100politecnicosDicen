@@ -2,9 +2,14 @@
   <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
       <p class="text-sm tracking-widest text-amber-400 uppercase">
-        Pregunta {{ game.questionNumber() }} / {{ game.totalQuestions }}
+        Pregunta {{ game.questionNumber() }} / {{ game.totalQuestions() }}
       </p>
-      <h1 class="text-3xl font-bold">{{ game.question().pregunta }}</h1>
+      <h1 class="text-3xl font-bold">{{ game.question()?.pregunta }}</h1>
+      @if (game.loadStatus() === 'error') {
+        <p class="mt-1 text-red-400" role="alert">No se pudo cargar assets/data/preguntas.json</p>
+      } @else if (game.loadStatus() === 'loading') {
+        <p class="mt-1 text-slate-400">Cargando preguntas…</p>
+      }
     </div>
     <a routerLink="/board" target="_blank" class="btn bg-slate-700 hover:bg-slate-600">
       Abrir tablero ↗
@@ -132,18 +137,28 @@
         </div>
       </section>
 
-      <!-- Ronda -->
-      <section class="grid grid-cols-2 gap-2">
-        <button type="button" class="btn bg-slate-600 hover:bg-slate-500" (click)="game.clearBoard()">
+      <!-- Navegación de preguntas -->
+      <section class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            class="btn bg-indigo-600 hover:bg-indigo-500"
+            [disabled]="game.isFirstQuestion() || game.transitioning()"
+            (click)="game.previousQuestion()"
+          >
+            ← Anterior
+          </button>
+          <button
+            type="button"
+            class="btn bg-indigo-600 hover:bg-indigo-500"
+            [disabled]="game.isLastQuestion() || game.transitioning()"
+            (click)="game.nextQuestion()"
+          >
+            Siguiente →
+          </button>
+        </div>
+        <button type="button" class="btn w-full bg-slate-600 hover:bg-slate-500" (click)="game.clearBoard()">
           Limpiar tablero
-        </button>
-        <button
-          type="button"
-          class="btn bg-indigo-600 hover:bg-indigo-500"
-          [disabled]="game.isLastQuestion()"
-          (click)="game.nextQuestion()"
-        >
-          Siguiente pregunta →
         </button>
       </section>
     </aside>

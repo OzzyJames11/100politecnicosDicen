@@ -30,7 +30,7 @@
         class="absolute top-[26%] left-[28%] z-[6] flex h-[9%] w-[44%] items-center justify-center rounded-[1.4cqw] border-[0.25cqw] border-amber-400 bg-slate-950/70 px-[1.5cqw] shadow-lg"
       >
         <p class="line-clamp-2 text-center text-[1.9cqw] leading-tight font-extrabold text-yellow-300 drop-shadow-md">
-          {{ game.question().pregunta }}
+          {{ game.question()?.pregunta }}
         </p>
       </div>
 
@@ -68,7 +68,7 @@
 
       <!-- Tablero -->
       <div class="board-frame">
-        <div class="board" [style.--rows]="slots().length">
+        <div class="board" [style.--rows]="slots().length" [style.--flip-ms]="flipMs + 'ms'">
           @for (slot of slots(); track $index) {
             <div class="slot">
               @if (slot) {

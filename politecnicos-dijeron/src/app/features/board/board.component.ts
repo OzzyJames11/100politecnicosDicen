@@ -87,6 +87,7 @@ export class BoardComponent {
 
   protected readonly teams = TEAMS;
   protected readonly maxStrikes = GAME_CONFIG.maxStrikes;
+  protected readonly flipMs = GAME_CONFIG.flipDurationMs;
   protected readonly strikeSlots = Array.from({ length: GAME_CONFIG.maxStrikes }, (_, i) => i);
 
   // Arco

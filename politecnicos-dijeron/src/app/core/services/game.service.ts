@@ -1,8 +1,17 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { GAME_CONFIG } from '../config/game.config';
-import { CORPUS_MOCK } from '../data/corpus.mock';
-import { GameEvent, GameState, Role, SyncMessage, TeamId } from '../models/game.models';
+import {
+  GameEvent,
+  GameState,
+  LoadStatus,
+  Pregunta,
+  Respuesta,
+  Role,
+  SyncMessage,
+  TeamId,
+} from '../models/game.models';
+import { QuestionsRepository } from './questions.repository';
 import { SyncService } from './sync.service';
 
 const createInitialState = (): GameState => ({
@@ -20,35 +29,52 @@ const createInitialState = (): GameState => ({
  * Estado del juego con Signals.
  * - `host` (presenter): ejecuta acciones, es la fuente de verdad y publica el estado.
  * - `viewer` (board): solo recibe estado/eventos; las acciones son no-ops.
+ * Ambas vistas cargan el mismo JSON de preguntas; el estado compartido solo lleva el índice.
  */
 @Injectable({ providedIn: 'root' })
 export class GameService {
   private readonly sync = inject(SyncService);
-  private readonly questions = CORPUS_MOCK.preguntas;
+  private readonly repository = inject(QuestionsRepository);
 
   private readonly _state = signal<GameState>(createInitialState());
+  private readonly _questions = signal<readonly Pregunta[]>([]);
+  private readonly _loadStatus = signal<LoadStatus>('loading');
+  private readonly _transitioning = signal(false);
   private readonly eventsSubject = new Subject<GameEvent>();
 
   private role: Role | null = null;
   private unlisten?: () => void;
   private timerId?: ReturnType<typeof setInterval>;
+  private transitionTimeout?: ReturnType<typeof setTimeout>;
 
   // ── Lectura ───────────────────────────────────────────────
   readonly state = this._state.asReadonly();
+  readonly loadStatus = this._loadStatus.asReadonly();
+  /** true mientras se voltean las tarjetas antes de cambiar de pregunta (solo presentador). */
+  readonly transitioning = this._transitioning.asReadonly();
   /** Eventos efímeros (reveal/strike/timeUp) recibidos del presentador. */
   readonly events$ = this.eventsSubject.asObservable();
 
-  readonly totalQuestions = this.questions.length;
-  readonly question = computed(() => this.questions[this._state().questionIndex]);
-  readonly answers = computed(() => this.question().respuestas);
+  readonly totalQuestions = computed(() => this._questions().length);
+  readonly question = computed<Pregunta | undefined>(
+    () => this._questions()[this._state().questionIndex],
+  );
+  readonly answers = computed<readonly Respuesta[]>(() => this.question()?.respuestas ?? []);
   readonly questionNumber = computed(() => this._state().questionIndex + 1);
-  readonly isLastQuestion = computed(() => this._state().questionIndex >= this.questions.length - 1);
+  readonly isFirstQuestion = computed(() => this._state().questionIndex <= 0);
+  readonly isLastQuestion = computed(
+    () => this._state().questionIndex >= this._questions().length - 1,
+  );
   readonly strikesMaxed = computed(() => this._state().strikes >= GAME_CONFIG.maxStrikes);
   private readonly revealedSet = computed(() => new Set(this._state().revealed));
   readonly timerLabel = computed(() => {
     const s = this._state().timerSeconds;
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   });
+
+  constructor() {
+    this.loadQuestions();
+  }
 
   isRevealed(index: number): boolean {
     return this.revealedSet().has(index);
@@ -77,6 +103,7 @@ export class GameService {
     this.unlisten?.();
     this.unlisten = undefined;
     this.stopTimerLoop();
+    this.cancelTransition();
     if (this._state().timerRunning) {
       this._state.update((s) => ({ ...s, timerRunning: false }));
     }
@@ -85,7 +112,15 @@ export class GameService {
 
   // ── Acciones del presentador ──────────────────────────────
   reveal(index: number): void {
-    if (!this.isHost || index < 0 || index >= this.answers().length || this.isRevealed(index)) return;
+    if (
+      !this.isHost ||
+      this._transitioning() ||
+      index < 0 ||
+      index >= this.answers().length ||
+      this.isRevealed(index)
+    ) {
+      return;
+    }
     const puntos = this.answers()[index].puntos;
     this.commit((s) => ({
       ...s,
@@ -126,9 +161,11 @@ export class GameService {
   }
 
   nextQuestion(): void {
-    if (!this.isHost || this.isLastQuestion()) return;
-    this.stopTimerLoop();
-    this.commit((s) => ({ ...this.resetRound(s), questionIndex: s.questionIndex + 1 }));
+    this.goToQuestion(this._state().questionIndex + 1);
+  }
+
+  previousQuestion(): void {
+    this.goToQuestion(this._state().questionIndex - 1);
   }
 
   startTimer(): void {
@@ -153,6 +190,46 @@ export class GameService {
   // ── Internos ──────────────────────────────────────────────
   private get isHost(): boolean {
     return this.role === 'host';
+  }
+
+  private loadQuestions(): void {
+    this.repository.load().subscribe({
+      next: (questions) => {
+        this._questions.set(questions);
+        this._loadStatus.set('ready');
+      },
+      error: (err) => {
+        console.error('[GameService] No se pudieron cargar las preguntas', err);
+        this._loadStatus.set('error');
+      },
+    });
+  }
+
+  /**
+   * Cambio de pregunta en dos fases:
+   * 1) Se voltean las tarjetas y se resetean los marcadores temporales (la pregunta actual sigue activa).
+   * 2) Al terminar la animación se cambia el índice y se notifica a las demás vistas.
+   */
+  private goToQuestion(target: number): void {
+    if (!this.isHost || this._transitioning() || target < 0 || target >= this._questions().length) {
+      return;
+    }
+
+    this.stopTimerLoop();
+    this._transitioning.set(true);
+    this.commit((s) => this.resetRound(s));
+
+    this.transitionTimeout = setTimeout(() => {
+      this.transitionTimeout = undefined;
+      this.commit((s) => ({ ...this.resetRound(s), questionIndex: target }));
+      this._transitioning.set(false);
+    }, GAME_CONFIG.questionChangeDelayMs);
+  }
+
+  private cancelTransition(): void {
+    clearTimeout(this.transitionTimeout);
+    this.transitionTimeout = undefined;
+    this._transitioning.set(false);
   }
 
   private resetRound(s: GameState): GameState {

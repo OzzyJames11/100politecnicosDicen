@@ -1,5 +1,3 @@
-// Archivo de configuración del juego. Contiene constantes y tipos que definen la lógica del juego, como la duración de los turnos, el número máximo de strikes, etc.
-
 import { TeamId } from '../models/game.models';
 
 export type SoundId = 'reveal' | 'strike' | 'timeUp';
@@ -12,6 +10,12 @@ export interface SoundConfig {
 }
 
 export interface GameConfig {
+  /** Ubicación del JSON de preguntas (relativa a `public/`). */
+  questionsUrl: string;
+  /** Duración del giro de las tarjetas (también se aplica al CSS del board). */
+  flipDurationMs: number;
+  /** Espera antes de cambiar de pregunta: debe ser mayor que `flipDurationMs`. */
+  questionChangeDelayMs: number;
   /** Duración del temporizador de cada ronda, en segundos. */
   timerSeconds: number;
   /** En los últimos N segundos el timer del board parpadea en rojo. */
@@ -31,7 +35,12 @@ export interface GameConfig {
   sounds: Record<SoundId, SoundConfig>;
 }
 
+const FLIP_DURATION_MS = 700;
+
 export const GAME_CONFIG: GameConfig = {
+  questionsUrl: 'assets/data/preguntas.json',
+  flipDurationMs: FLIP_DURATION_MS,
+  questionChangeDelayMs: FLIP_DURATION_MS + 100,
   timerSeconds: 30,
   timerWarningSeconds: 5,
   maxStrikes: 3,
