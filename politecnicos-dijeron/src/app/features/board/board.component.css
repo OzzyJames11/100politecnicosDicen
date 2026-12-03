@@ -265,10 +265,10 @@
 .board-frame {
   position: absolute;
   left: 25.5%;
-  top: 36%;
+  top: 35.5%;
   width: 48%;
-  height: 47%;
-  padding: calc(14 * var(--u));
+  height: 48%;
+  padding: calc(10 * var(--u));
   border-radius: calc(28 * var(--u));
   background: linear-gradient(135deg, #ffc72f 0%, #e88b00 30%, #ffc12a 55%, #c87500 100%);
   box-shadow:
@@ -280,13 +280,13 @@
 .board {
   width: 100%;
   height: 100%;
-  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  padding: calc(5 * var(--u)) calc(12 * var(--u));
   border-radius: calc(14 * var(--u));
-  border: calc(5 * var(--u)) solid #06163b;
+  border: calc(4 * var(--u)) solid #06163b;
   background: radial-gradient(circle at 50% 20%, #0c3472, #061c48 65%, #041331);
   display: grid;
   grid-template-rows: repeat(var(--rows, 6), minmax(0, 1fr));
-  gap: calc(6 * var(--u));
+  gap: calc(5 * var(--u));
 }
 
 .slot {
@@ -309,6 +309,7 @@
 .answer {
   display: grid;
   grid-template-columns: calc(64 * var(--u)) minmax(0, 1fr) calc(92 * var(--u));
+  grid-template-rows: minmax(0, 1fr);
   border: calc(2 * var(--u)) solid #d99717;
   border-radius: calc(3 * var(--u));
   overflow: hidden;
@@ -329,33 +330,38 @@
 }
 
 .answer-number {
+  min-height: 0;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
-/* Filas más compactas */
+/* El círculo se adapta a la altura disponible sin cortarse ni crecer de más */
 .number-circle {
-  width: calc(31 * var(--u));
-  height: calc(31 * var(--u));
+  height: 78%;
+  max-height: calc(31 * var(--u));
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background: #f6a814;
   color: #071329;
-  font-size: calc(20 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: 1;
   font-weight: 900;
-  border: calc(2 * var(--u)) solid var(--gold-light);
-  box-shadow: inset 0 -3px 2px rgba(121, 64, 0, 0.4);
+  border: calc(1.5 * var(--u)) solid var(--gold-light);
+  box-shadow: inset 0 -2px 2px rgba(121, 64, 0, 0.4);
 }
 
 .answer-text {
+  min-height: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
-  min-width: 0;
-  padding-left: calc(13 * var(--u));
-  font-size: calc(20 * var(--u));
+  padding: 0 calc(13 * var(--u));
+  font-size: calc(19 * var(--u));
+  line-height: 1.1;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
@@ -365,12 +371,14 @@
 }
 
 .answer-points {
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   border-left: calc(3 * var(--u)) solid #d99717;
   color: #ffb524;
-  font-size: calc(28 * var(--u));
+  font-size: calc(24 * var(--u));
+  line-height: 1;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 3px #000;
@@ -382,7 +390,7 @@
   left: 41.3%;
   bottom: 1.5%;
   width: 16%;
-  height: calc(100 * var(--u));
+  height: calc(92 * var(--u));
   border: calc(3 * var(--u)) solid var(--gold);
   border-radius: calc(13 * var(--u));
   background: #07163a;
@@ -394,16 +402,17 @@
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6);
 }
 .total-label {
-  font-size: calc(20 * var(--u));
+  font-size: calc(19 * var(--u));
   font-weight: 900;
 }
 .total-value {
   color: var(--gold);
-  font-size: calc(49 * var(--u));
+  font-size: calc(44 * var(--u));
   font-weight: 900;
   line-height: 0.95;
   font-variant-numeric: tabular-nums;
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   .bulb { animation: none; }

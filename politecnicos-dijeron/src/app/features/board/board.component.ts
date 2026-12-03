@@ -119,12 +119,23 @@ export class BoardComponent {
 
   private overlayTimeout?: ReturnType<typeof setTimeout>;
 
-  constructor() {
+  // constructor() {
+  //   this.game.events$
+  //     .pipe(takeUntilDestroyed())
+  //     .subscribe((event) => this.onGameEvent(event));
+  //   this.game.connect('viewer', this.destroyRef);
+  //   this.destroyRef.onDestroy(() => clearTimeout(this.overlayTimeout));
+  // }
+
+    constructor() {
     this.game.events$
       .pipe(takeUntilDestroyed())
       .subscribe((event) => this.onGameEvent(event));
-    this.game.connect('viewer', this.destroyRef);
-    this.destroyRef.onDestroy(() => clearTimeout(this.overlayTimeout));
+    this.game.connect('viewer');
+    this.destroyRef.onDestroy(() => {
+      this.game.disconnect();
+      clearTimeout(this.overlayTimeout);
+    });
   }
 
   private onGameEvent(event: GameEvent): void {

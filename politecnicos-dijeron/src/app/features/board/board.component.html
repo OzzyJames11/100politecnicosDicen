@@ -130,6 +130,17 @@
     </div>
   }
 
+
+  <!-- Estado de conexión con el servidor -->
+  @if (game.connectionStatus() !== 'open') {
+    <p
+      class="fixed bottom-3 left-3 z-40 rounded bg-amber-500/90 px-3 py-1 text-sm font-bold text-slate-900"
+      role="status"
+    >
+      Conectando con el servidor…
+    </p>
+  }
+
   <!-- Desbloqueo de audio (política de autoplay del navegador) -->
   @if (!audio.unlocked()) {
     <button

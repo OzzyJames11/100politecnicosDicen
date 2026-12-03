@@ -1,166 +1,228 @@
-<main class="min-h-screen bg-slate-900 p-6 text-slate-100">
-  <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
-    <div>
-      <p class="text-sm tracking-widest text-amber-400 uppercase">
-        Pregunta {{ game.questionNumber() }} / {{ game.totalQuestions() }}
-      </p>
-      <h1 class="text-3xl font-bold">{{ game.question()?.pregunta }}</h1>
-      @if (game.loadStatus() === 'error') {
-        <p class="mt-1 text-red-400" role="alert">No se pudo cargar assets/data/preguntas.json</p>
-      } @else if (game.loadStatus() === 'loading') {
-        <p class="mt-1 text-slate-400">Cargando preguntas…</p>
+@if (locked()) {
+  <!-- Pantalla de bloqueo -->
+  <main class="flex min-h-dvh w-full flex-col items-center justify-center gap-6 bg-slate-900 p-6 text-slate-100">
+    <h1 class="text-center text-3xl font-black text-amber-400">100 Politécnicos Dijeron</h1>
+    <form class="flex w-full max-w-sm flex-col gap-4" (submit)="onUnlock($event)">
+      <label class="flex flex-col gap-2">
+        <span class="text-sm tracking-widest text-amber-400 uppercase">PIN del presentador</span>
+        <input
+          type="password"
+          autocomplete="off"
+          class="min-h-14 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-center text-2xl tracking-widest focus:border-amber-400 focus:outline-none"
+          [value]="pin()"
+          (input)="onPinInput($event)"
+        />
+      </label>
+      @if (pinDenied()) {
+        <p class="text-center font-semibold text-red-400" role="alert">PIN incorrecto</p>
       }
-    </div>
-    <a routerLink="/board" target="_blank" class="btn bg-slate-700 hover:bg-slate-600">
-      Abrir tablero ↗
-    </a>
-  </header>
+      <button
+        type="submit"
+        class="btn min-h-14 w-full bg-amber-500 text-xl font-bold text-slate-900 hover:bg-amber-400"
+        [disabled]="connecting() || !pin().trim()"
+      >
+        {{ connecting() ? 'Conectando…' : 'Entrar' }}
+      </button>
+    </form>
+  </main>
+} @else {
+  <!-- Interfaz Principal Responsiva -->
+  <main class="min-h-screen bg-slate-900 p-4 lg:p-6 text-slate-100">
+    @if (status() !== 'open') {
+      <div class="mb-4">
+        <p class="rounded-lg bg-amber-500 px-3 py-2 text-center font-bold text-slate-900" role="status">
+          Reconectando con el servidor…
+        </p>
+      </div>
+    }
 
-  <div class="grid gap-6 lg:grid-cols-[2fr_1fr]">
-    <!-- Respuestas -->
-    <section aria-label="Respuestas">
-      <ul class="space-y-2">
-        @for (answer of game.answers(); track $index) {
-          <li
-            class="flex items-center gap-4 rounded-lg border p-3"
-            [class]="game.isRevealed($index) ? 'border-emerald-500/60 bg-emerald-900/30' : 'border-slate-700 bg-slate-800'"
-          >
-            <span class="flex size-9 items-center justify-center rounded-full bg-slate-700 font-bold">
-              {{ $index + 1 }}
-            </span>
-            <span class="flex-1 text-lg font-semibold">{{ answer.texto }}</span>
-            <span class="w-14 text-right text-xl font-black text-amber-300 tabular-nums">{{ answer.puntos }}</span>
-            <button
-              type="button"
-              class="btn w-28 bg-emerald-600 hover:bg-emerald-500"
-              [disabled]="game.isRevealed($index)"
-              (click)="game.reveal($index)"
-            >
-              {{ game.isRevealed($index) ? 'Revelada' : 'Revelar' }}
-            </button>
-          </li>
+    <!-- Encabezado -->
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <p class="text-sm tracking-widest text-amber-400 uppercase">
+          Pregunta {{ game.questionNumber() }} / {{ game.totalQuestions() }}
+        </p>
+        <h1 class="text-2xl lg:text-3xl font-bold">{{ game.question()?.pregunta }}</h1>
+        @if (game.loadStatus() === 'error') {
+          <p class="mt-1 text-red-400" role="alert">No se pudo cargar el mazo seleccionado</p>
+        } @else if (game.loadStatus() === 'loading') {
+          <p class="mt-1 text-slate-400">Cargando preguntas…</p>
         }
-      </ul>
-    </section>
+      </div>
+      <a routerLink="/board" target="_blank" class="btn bg-slate-700 hover:bg-slate-600">
+        Abrir tablero ↗
+      </a>
+    </header>
 
-    <!-- Controles -->
-    <aside class="space-y-5">
-      <!-- Nombres de equipos -->
-      <section class="rounded-lg bg-slate-800 p-4">
-        <p class="mb-3 text-sm tracking-widest text-amber-400 uppercase">Nombres de equipos</p>
-        <div class="space-y-2">
-          @for (team of teams; track team.id) {
-            <label class="flex items-center gap-3">
-              <span class="w-20 shrink-0 font-bold">Equipo {{ team.id }}</span>
-              <input
-                type="text"
-                class="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-semibold text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                [value]="game.state().teamNames[team.id]"
-                [attr.maxlength]="maxNameLength"
-                [placeholder]="team.defaultName"
-                (input)="onRename(team.id, $event)"
-              />
-            </label>
+    <div class="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <!-- Columna Izquierda: Mazo y Respuestas -->
+      <div class="space-y-6">
+        <!-- Selector de Mazo -->
+        <section class="rounded-xl bg-slate-800 p-4">
+          <label class="flex flex-col gap-2">
+            <span class="text-sm tracking-widest text-amber-400 uppercase">Mazo de preguntas</span>
+            <select
+              class="min-h-12 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 text-lg focus:border-amber-400 focus:outline-none"
+              (change)="onSelectDeck($event)"
+            >
+              <option
+                value=""
+                disabled
+                [selected]="!game.state().deck || !decks().includes(game.state().deck ?? '')"
+              >
+                Selecciona un mazo…
+              </option>
+
+              @for (deck of decks(); track deck) {
+                <option [value]="deck" [selected]="deck === game.state().deck">{{ deck }}</option>
+              }
+            </select>
+          </label>
+          @if (!decks().length) {
+            <p class="mt-2 text-sm text-slate-400">No hay mazos disponibles en el servidor.</p>
           }
-        </div>
-      </section>
+        </section>
 
-      <!-- Puntos de ronda + asignación -->
-      <section class="rounded-lg bg-slate-800 p-4">
-        <p class="text-sm tracking-widest text-amber-400 uppercase">Puntos en juego</p>
-        <p class="mb-3 text-5xl font-black tabular-nums">{{ game.state().roundPoints }}</p>
-        <div class="space-y-2">
-          @for (team of teams; track team.id) {
-            <div class="flex items-center justify-between gap-3">
-              <span class="min-w-0 truncate font-bold">
-                {{ game.teamName(team.id) }}:
-                <span class="tabular-nums">{{ game.state().scores[team.id] }}</span>
-              </span>
+        <!-- Respuestas -->
+        <section aria-label="Respuestas">
+          <ul class="flex flex-col gap-2">
+            @for (answer of game.answers(); track $index) {
+              <li>
+                <button
+                  type="button"
+                  class="flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 lg:px-4 text-left active:scale-[0.99]"
+                  [class]="game.isRevealed($index) ? 'border-emerald-500/60 bg-emerald-900/30' : 'border-slate-700 bg-slate-800'"
+                  [disabled]="game.isRevealed($index)"
+                  (click)="game.reveal($index)"
+                >
+                  <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 font-bold">
+                    {{ $index + 1 }}
+                  </span>
+                  <span class="min-w-0 flex-1 text-lg font-semibold">{{ answer.texto }}</span>
+                  <span class="text-xl font-black text-amber-300 tabular-nums">{{ answer.puntos }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      </div>
+
+      <!-- Columna Derecha: Controles -->
+      <aside class="space-y-5">
+        <!-- Nombres de equipos -->
+        <section class="rounded-xl bg-slate-800 p-4">
+          <p class="mb-3 text-sm tracking-widest text-amber-400 uppercase">Nombres de equipos</p>
+          <div class="flex flex-col gap-3">
+            @for (team of teams; track team.id) {
+              <label class="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-3">
+                <span class="w-20 shrink-0 font-bold">Equipo {{ team.id }}</span>
+                <input
+                  type="text"
+                  class="min-h-12 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 text-lg font-semibold text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                  [value]="game.state().teamNames[team.id]"
+                  [attr.maxlength]="maxNameLength"
+                  [placeholder]="team.defaultName"
+                  (input)="onRename(team.id, $event)"
+                />
+              </label>
+            }
+          </div>
+        </section>
+
+        <!-- Puntos de ronda + asignación -->
+        <section class="rounded-xl bg-slate-800 p-4">
+          <div class="mb-3 flex items-end justify-between">
+            <p class="text-sm tracking-widest text-amber-400 uppercase">Puntos en juego</p>
+            <p class="text-5xl font-black tabular-nums">{{ game.state().roundPoints }}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 lg:flex lg:flex-col">
+            @for (team of teams; track team.id) {
               <button
                 type="button"
-                class="btn max-w-44 shrink-0 truncate text-sm"
+                class="btn flex min-h-16 w-full flex-col lg:flex-row items-center justify-center lg:justify-between overflow-hidden px-4"
                 [class]="team.buttonClass"
                 [disabled]="game.state().roundPoints === 0"
                 (click)="game.assignPoints(team.id)"
               >
-                Asignar a {{ game.teamName(team.id) }}
+                <span class="w-full truncate text-sm font-bold lg:text-left">{{ game.teamName(team.id) }}</span>
+                <span class="text-2xl font-black tabular-nums">{{ game.state().scores[team.id] }}</span>
               </button>
-            </div>
-          }
-        </div>
-      </section>
+            }
+          </div>
+        </section>
 
-      <!-- Strikes -->
-      <section class="rounded-lg bg-slate-800 p-4">
-        <div class="mb-3 flex items-center justify-between">
-          <p class="text-sm tracking-widest text-amber-400 uppercase">Strikes</p>
-          <p class="text-2xl font-black tabular-nums" [class.text-red-400]="game.strikesMaxed()">
-            {{ game.state().strikes }} / {{ maxStrikes }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn w-full bg-red-600 text-lg hover:bg-red-500"
-          [disabled]="game.strikesMaxed()"
-          (click)="game.strike()"
-        >
-          ✖ Lanzar Strike
-        </button>
-      </section>
+        <!-- Strikes -->
+        <section class="rounded-xl bg-slate-800 p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <p class="text-sm tracking-widest text-amber-400 uppercase">Strikes</p>
+            <p class="text-2xl font-black tabular-nums" [class.text-red-400]="game.strikesMaxed()">
+              {{ game.state().strikes }} / {{ maxStrikes }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn min-h-14 w-full bg-red-600 text-lg font-black hover:bg-red-500"
+            [disabled]="game.strikesMaxed()"
+            (click)="game.strike()"
+          >
+            ✖ Lanzar Strike
+          </button>
+        </section>
 
-      <!-- Temporizador -->
-      <section class="rounded-lg bg-slate-800 p-4">
-        <div class="mb-3 flex items-center justify-between">
-          <p class="text-sm tracking-widest text-amber-400 uppercase">Temporizador</p>
-          <p class="font-mono text-3xl font-black tabular-nums">{{ game.timerLabel() }}</p>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            class="btn bg-emerald-600 text-sm hover:bg-emerald-500"
-            [disabled]="game.state().timerRunning || game.state().timerSeconds === 0"
-            (click)="game.startTimer()"
-          >
-            Iniciar
-          </button>
-          <button
-            type="button"
-            class="btn bg-amber-600 text-sm hover:bg-amber-500"
-            [disabled]="!game.state().timerRunning"
-            (click)="game.pauseTimer()"
-          >
-            Pausar
-          </button>
-          <button type="button" class="btn bg-slate-600 text-sm hover:bg-slate-500" (click)="game.resetTimer()">
-            Reiniciar
-          </button>
-        </div>
-      </section>
+        <!-- Temporizador -->
+        <section class="rounded-xl bg-slate-800 p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <p class="text-sm tracking-widest text-amber-400 uppercase">Temporizador</p>
+            <p class="font-mono text-3xl font-black tabular-nums">{{ game.timerLabel() }}</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              class="btn min-h-12 bg-emerald-600 text-sm hover:bg-emerald-500"
+              [disabled]="game.state().timerRunning || game.state().timerSeconds === 0"
+              (click)="game.startTimer()"
+            >
+              Iniciar
+            </button>
+            <button
+              type="button"
+              class="btn min-h-12 bg-amber-600 text-sm hover:bg-amber-500"
+              [disabled]="!game.state().timerRunning"
+              (click)="game.pauseTimer()"
+            >
+              Pausar
+            </button>
+            <button type="button" class="btn min-h-12 bg-slate-600 text-sm hover:bg-slate-500" (click)="game.resetTimer()">
+              Reiniciar
+            </button>
+          </div>
+        </section>
 
-      <!-- Navegación de preguntas -->
-      <section class="space-y-2">
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            class="btn bg-indigo-600 hover:bg-indigo-500"
-            [disabled]="game.isFirstQuestion() || game.transitioning()"
-            (click)="game.previousQuestion()"
-          >
-            ← Anterior
+        <!-- Navegación de preguntas -->
+        <section class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              class="btn min-h-14 bg-indigo-600 hover:bg-indigo-500"
+              [disabled]="game.isFirstQuestion() || game.transitioning()"
+              (click)="game.previousQuestion()"
+            >
+              ← Anterior
+            </button>
+            <button
+              type="button"
+              class="btn min-h-14 bg-indigo-600 hover:bg-indigo-500"
+              [disabled]="game.isLastQuestion() || game.transitioning()"
+              (click)="game.nextQuestion()"
+            >
+              Siguiente →
+            </button>
+          </div>
+          <button type="button" class="btn min-h-12 w-full bg-slate-600 hover:bg-slate-500" (click)="game.clearBoard()">
+            Limpiar tablero
           </button>
-          <button
-            type="button"
-            class="btn bg-indigo-600 hover:bg-indigo-500"
-            [disabled]="game.isLastQuestion() || game.transitioning()"
-            (click)="game.nextQuestion()"
-          >
-            Siguiente →
-          </button>
-        </div>
-        <button type="button" class="btn w-full bg-slate-600 hover:bg-slate-500" (click)="game.clearBoard()">
-          Limpiar tablero
-        </button>
-      </section>
-    </aside>
-  </div>
-</main>
+        </section>
+      </aside>
+    </div>
+  </main>
+}

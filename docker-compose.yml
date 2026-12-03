@@ -1,0 +1,89 @@
+# services:
+#   politecnicos-db:
+#     image: mongo:8
+#     container_name: politecnicos-db
+#     restart: unless-stopped
+#     volumes:
+#       - mongo_data:/data/db
+#     networks: [data]
+
+#   politecnicos-backend:
+#     build: ./backend
+#     container_name: politecnicos-backend
+#     restart: unless-stopped
+#     ports:
+#       - "8000:8000"
+#     environment:
+#       MONGO_URL: mongodb://politecnicos-db:27017
+#       MONGO_DB: politecnicos
+#       GAME_PIN: ${GAME_PIN:?Define GAME_PIN en el archivo .env}
+#     depends_on: [politecnicos-db]
+#     networks: [edge, data]
+
+#   politecnicos-frontend:
+#     build:
+#       context: ./politecnicos-dijeron
+#     container_name: politecnicos-frontend
+#     restart: unless-stopped
+#     environment:
+#       PORT: "80"
+#       BACKEND_URL: http://politecnicos-backend:8000
+#     ports:
+#       - "${HTTP_PORT:-80}:80"
+#     depends_on: [politecnicos-backend]
+#     networks: [edge]
+
+# networks:
+#   edge:
+#   data:
+
+# volumes:
+#   mongo_data:
+
+
+services:
+  politecnicos-db:
+    image: mongo:8
+    container_name: politecnicos-db
+    restart: unless-stopped
+    environment:                                                    # <-- NUEVO
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Define MONGO_USER en .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASS:?Define MONGO_PASS en .env}
+    ports:                                                          # <-- NUEVO
+      - "${MONGO_PORT:-27018}:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks: [data]
+
+  politecnicos-backend:
+    build: ./backend
+    container_name: politecnicos-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://${MONGO_USER}:${MONGO_PASS}@politecnicos-db:27017/?authSource=admin  # <-- MODIFICADO
+      MONGO_DB: politecnicos
+      GAME_PIN: ${GAME_PIN:?Define GAME_PIN en el archivo .env}
+    depends_on: [politecnicos-db]
+    networks: [edge, data]
+
+  politecnicos-frontend:
+    build:
+      context: ./politecnicos-dijeron
+    container_name: politecnicos-frontend
+    restart: unless-stopped
+    environment:
+      PORT: "80"
+      BACKEND_URL: http://politecnicos-backend:8000
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on: [politecnicos-backend]
+    networks: [edge]
+
+networks:
+  edge:
+  data:
+
+volumes:
+  mongo_data:
