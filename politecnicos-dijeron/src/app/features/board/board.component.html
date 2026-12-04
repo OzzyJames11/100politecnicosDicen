@@ -33,12 +33,23 @@
 
       <!-- Pregunta actual -->
       <div
-        class="absolute top-[26%] left-[28%] z-[6] flex h-[9%] w-[44%] items-center justify-center rounded-[1.4cqw] border-[0.25cqw] border-amber-400 bg-slate-950/70 px-[1.5cqw] shadow-lg"
+        class="absolute top-[25.3%] left-[27.5%] z-[6] flex h-[9.6%] w-[45%] items-center justify-center rounded-[1.4cqw] border-[0.25cqw] border-amber-400 bg-slate-950/70 px-[1.1cqw] py-[0.2cqw] shadow-lg"
       >
-        <p class="line-clamp-2 text-center text-[1.9cqw] leading-tight font-extrabold text-yellow-300 drop-shadow-md">
+        <p
+          class="w-full text-center leading-[1.12] font-bold text-yellow-300 drop-shadow-md [text-wrap:balance]"
+          [style.font-size]="
+            (game.question()?.pregunta?.length ?? 0) > 95
+              ? '1.2cqw'
+              : (game.question()?.pregunta?.length ?? 0) > 55
+                ? '1.42cqw'
+                : '1.72cqw'
+          "
+        >
           {{ game.question()?.pregunta }}
         </p>
       </div>
+
+
 
       <!-- Equipos A (izquierda) y B (derecha) -->
       @for (team of teams; track team.id; let first = $first) {

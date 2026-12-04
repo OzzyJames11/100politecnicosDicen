@@ -226,7 +226,27 @@
 
 .round   { left: 5%;  top: 66%; width: 11%; height: calc(105 * var(--u)); transform: translateY(-50%); }
 .timer   { right: 5%; top: 46%; width: 11%; height: calc(125 * var(--u)); }
-.strikes { right: 5%; top: 72%; width: 11%; height: calc(105 * var(--u)); }
+/* .strikes { right: 5%; top: 72%; width: 11%; height: calc(105 * var(--u)); } */
+.strikes {
+  right: 5%;
+  top: 72%;
+  width: 11%;
+  height: calc(105 * var(--u));
+  box-sizing: border-box;
+  padding: 0 calc(8 * var(--u));
+  text-align: center;
+}
+.strikes .small-label {
+  width: 100%;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  white-space: nowrap;
+}
+.strikes.maxed .small-label {
+  font-size: calc(16 * var(--u));
+}
+
 
 .small-label {
   font-size: calc(21 * var(--u));
@@ -257,7 +277,7 @@
   color: #fff;
 }
 
-.strike-marks {
+/* .strike-marks {
   display: flex;
   gap: calc(8 * var(--u));
   margin-top: calc(6 * var(--u));
@@ -267,7 +287,25 @@
   line-height: 1;
   font-weight: 900;
   color: #2a3f6e;
+} */
+ .strike-marks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  gap: 0;
+  margin-top: calc(6 * var(--u));
 }
+.mark {
+  font-size: calc(36 * var(--u));
+  line-height: 1;
+  font-weight: 700;
+  color: #2a3f6e;
+  text-align: center;
+}
+
+
 .mark.on {
   color: #ff3b3b;
   text-shadow: 0 0 10px rgba(255, 40, 40, 0.8);
