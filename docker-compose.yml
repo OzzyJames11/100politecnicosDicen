@@ -59,8 +59,8 @@ services:
     build: ./backend
     container_name: politecnicos-backend
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+#    ports:
+#      - "8000:8000"
     environment:
       MONGO_URL: mongodb://${MONGO_USER}:${MONGO_PASS}@politecnicos-db:27017/?authSource=admin  # <-- MODIFICADO
       MONGO_DB: politecnicos
@@ -83,7 +83,14 @@ services:
 
 networks:
   edge:
+    ipam:
+      config:
+        - subnet: 10.250.10.0/24
   data:
+    ipam:
+      config:
+        - subnet: 10.250.20.0/24
 
 volumes:
   mongo_data:
+
