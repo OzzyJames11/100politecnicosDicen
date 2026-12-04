@@ -95,32 +95,56 @@
   stroke-width: 3;
 }
 
-/* Foquitos estilo casino: se enciende 1 de cada 3 y la luz "corre" por el arco.
-   Cada foco va 1/3 de ciclo detrÃ¡s del anterior (0.2s = 0.6s / 3), asÃ­ que la
-   luz avanza de --i 0 a 27. 28 = BULB_COUNT del .ts.
-   Velocidad: cambiar 0.6s y poner el delay en un tercio de ese valor.
-   DirecciÃ³n inversa: usar calc(var(--i) * -0.2s). */
+/* ── Foquitos estilo casino ────────────────────────────────
+   El .ts cambia `data-mode` del <svg> cada 6 s (chase → blink → alt → fill)
+   y pone `party` 2 s cada vez que se revela una respuesta.
+   Variables por foco: --i = posición (0..27), --d = distancia al centro del arco. */
+/* Base (blink, alt, fill, party): cada foco encendido la mitad del ciclo */
 .bulb > circle {
+  animation: on50-halo 0.8s steps(1) infinite;
+}
+.bulb .bulb-core { animation-name: on50-core; }
+
+/* chase: se enciende 1 de cada 3 y la luz "corre" de --i 0 a 27.
+   Cada foco va 1/3 de ciclo detrás del anterior (0.2s = 0.6s / 3). 28 = BULB_COUNT. */
+.arch[data-mode=chase] .bulb > circle {
+  animation-name: on33-halo;
   animation-duration: 0.6s;
-  animation-timing-function: steps(1, end);
-  animation-iteration-count: infinite;
   animation-delay: calc((28 - var(--i)) * -0.2s);
 }
-.bulb .halo-outer,
-.bulb .halo-inner { animation-name: casino-halo; }
-.bulb .bulb-core  { animation-name: casino-core; }
+.arch[data-mode=chase] .bulb .bulb-core { animation-name: on33-core; }
 
-@keyframes casino-halo {
-  0%           { opacity: 1; }
+/* blink: todos juntos (usa la base: 0.8s, sin desfase) */
+/* alt: pares e impares se turnan (cada foco va medio ciclo detrás del anterior) */
+.arch[data-mode=alt] .bulb > circle {
+  animation-duration: 0.9s;
+  animation-delay: calc(var(--i) * -0.45s);
+}
+/* fill: la luz sube desde las dos patas hasta el logo y luego se vacía igual */
+.arch[data-mode=fill] .bulb > circle {
+  animation-duration: 2.4s;
+  animation-delay: calc(var(--d) * -0.085s);
+}
+/* party (al revelar): todos parpadean muy rápido */
+.arch[data-mode=party] .bulb > circle { animation-duration: 0.16s; }
+
+/* Encendido = colores base del foco; los keyframes solo definen el apagado */
+@keyframes on33-halo {
   33.34%, 100% { opacity: 0.1; }
 }
-@keyframes casino-core {
-  0%           { fill: #fffbe6; stroke: #ffd14a; }
+@keyframes on33-core {
   33.34%, 100% { fill: #b86e0c; stroke: #7a4a08; }
 }
+@keyframes on50-halo {
+  50%, 100% { opacity: 0.1; }
+}
+@keyframes on50-core {
+  50%, 100% { fill: #b86e0c; stroke: #7a4a08; }
+}
 
-/* El resplandor del arco late de fondo */
+/* El resplandor del arco late de fondo; en el festejo late muy rápido */
 .arch-glow { animation: casino-glow 1.2s ease-in-out infinite alternate; }
+.arch[data-mode='party'] .arch-glow { animation-duration: 0.16s; }
 @keyframes casino-glow {
   from { stroke: rgba(255, 190, 45, 0.15); }
   to   { stroke: rgba(255, 200, 60, 0.45); }
@@ -437,6 +461,6 @@
 
 
 @media (prefers-reduced-motion: reduce) {
-  .bulb > circle,
-  .arch-glow { animation: none; }
+  .arch[data-mode] .bulb > circle,
+  .arch[data-mode] .arch-glow { animation: none; }
 }

@@ -28,6 +28,15 @@ const BULB_BOTTOM = 850;
 /** Separación entre la línea dorada y la línea azul interior. */
 const INNER_INSET = 22;
 
+// ── Animación de los focos ──
+/** Patrones que se van turnando (los define el CSS según `data-mode`). */
+const ARC_MODES = ['chase', 'blink', 'alt', 'fill'] as const;
+type ArcMode = (typeof ARC_MODES)[number];
+/** Cuánto dura cada patrón antes de pasar al siguiente. */
+const ARC_MODE_MS = 6000;
+/** Cuánto dura el festejo del arco al revelar una respuesta. */
+const ARC_PARTY_MS = 2000;
+
 /** Path del arco: pata izquierda → semielipse → pata derecha. `inset` lo estrecha hacia el centro. */
 const archPath = (inset = 0): string => {
   const rx = ARCH.rx - inset;
@@ -95,6 +104,14 @@ export class BoardComponent {
   protected readonly archOuter = archPath();
   protected readonly archInner = archPath(INNER_INSET);
   protected readonly bulbs = buildBulbs();
+  /** Distancia de cada foco al centro del arco (para el patrón que sube desde las patas). */
+  protected readonly bulbDist = this.bulbs.map((_, i) => Math.abs(i - (this.bulbs.length - 1) / 2));
+
+  /** Patrón actual de los focos; rota cada ARC_MODE_MS. */
+  private readonly arcMode = signal<ArcMode>('chase');
+  /** true durante el festejo tras revelar una respuesta. */
+  private readonly arcParty = signal(false);
+  protected readonly arcState = computed(() => (this.arcParty() ? 'party' : this.arcMode()));
 
   /** Filas del tablero: cada respuesta o `null` para una fila vacía. */
   protected readonly slots = computed(() => {
@@ -118,6 +135,7 @@ export class BoardComponent {
   );
 
   private overlayTimeout?: ReturnType<typeof setTimeout>;
+  private partyTimeout?: ReturnType<typeof setTimeout>;
 
   // constructor() {
   //   this.game.events$
@@ -132,9 +150,17 @@ export class BoardComponent {
       .pipe(takeUntilDestroyed())
       .subscribe((event) => this.onGameEvent(event));
     this.game.connect('viewer');
+
+    const modeInterval = setInterval(() => {
+      const next = (ARC_MODES.indexOf(this.arcMode()) + 1) % ARC_MODES.length;
+      this.arcMode.set(ARC_MODES[next]);
+    }, ARC_MODE_MS);
+
     this.destroyRef.onDestroy(() => {
       this.game.disconnect();
       clearTimeout(this.overlayTimeout);
+      clearTimeout(this.partyTimeout);
+      clearInterval(modeInterval);
     });
   }
 
@@ -142,6 +168,7 @@ export class BoardComponent {
     switch (event.kind) {
       case 'reveal':
         this.audio.play('reveal');
+        this.startArcParty();
         break;
       case 'strike':
         this.audio.play('strike');
@@ -151,6 +178,13 @@ export class BoardComponent {
         this.audio.play('timeUp');
         break;
     }
+  }
+
+  /** Todos los focos parpadean rápido unos segundos y luego vuelven al patrón normal. */
+  private startArcParty(): void {
+    clearTimeout(this.partyTimeout);
+    this.arcParty.set(true);
+    this.partyTimeout = setTimeout(() => this.arcParty.set(false), ARC_PARTY_MS);
   }
 
   private showStrikeOverlay(count: number): void {
