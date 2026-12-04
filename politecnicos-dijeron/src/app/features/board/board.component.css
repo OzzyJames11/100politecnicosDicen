@@ -47,7 +47,7 @@
   pointer-events: none;
 }
 
-/* ── Franjas amarillas ─────────────────────────────────── */
+/* â”€â”€ Franjas amarillas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .yellow-left,
 .yellow-right {
   position: absolute;
@@ -69,7 +69,7 @@
   clip-path: polygon(100% 0, 0 100%, 100% 100%);
 }
 
-/* ── Arco central con focos (SVG) ──────────────────────── */
+/* â”€â”€ Arco central con focos (SVG) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .arch {
   position: absolute;
   inset: 0;
@@ -87,10 +87,6 @@
 .arch-sheen  { stroke: #ffe08a; stroke-width: 4; }
 .arch-inner  { stroke: #2a6fd6; stroke-width: 6; opacity: 0.9; }
 
-.bulb {
-  animation: twinkle 1.6s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * 0.08s);
-}
 .halo-outer { fill: rgba(255, 190, 45, 0.14); }
 .halo-inner { fill: rgba(255, 205, 80, 0.3); }
 .bulb-core {
@@ -99,13 +95,39 @@
   stroke-width: 3;
 }
 
-@keyframes twinkle {
-  from { opacity: 1; }
-  to   { opacity: 0.6; }
+/* Foquitos estilo casino: se enciende 1 de cada 3 y la luz "corre" por el arco.
+   Cada foco va 1/3 de ciclo detrÃ¡s del anterior (0.2s = 0.6s / 3), asÃ­ que la
+   luz avanza de --i 0 a 27. 28 = BULB_COUNT del .ts.
+   Velocidad: cambiar 0.6s y poner el delay en un tercio de ese valor.
+   DirecciÃ³n inversa: usar calc(var(--i) * -0.2s). */
+.bulb > circle {
+  animation-duration: 0.6s;
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+  animation-delay: calc((28 - var(--i)) * -0.2s);
+}
+.bulb .halo-outer,
+.bulb .halo-inner { animation-name: casino-halo; }
+.bulb .bulb-core  { animation-name: casino-core; }
+
+@keyframes casino-halo {
+  0%           { opacity: 1; }
+  33.34%, 100% { opacity: 0.1; }
+}
+@keyframes casino-core {
+  0%           { fill: #fffbe6; stroke: #ffd14a; }
+  33.34%, 100% { fill: #b86e0c; stroke: #7a4a08; }
 }
 
-/* ── Logotipo ──────────────────────────────────────────── */
-/* Un poco más compacto, para dar espacio a la pregunta */
+/* El resplandor del arco late de fondo */
+.arch-glow { animation: casino-glow 1.2s ease-in-out infinite alternate; }
+@keyframes casino-glow {
+  from { stroke: rgba(255, 190, 45, 0.15); }
+  to   { stroke: rgba(255, 200, 60, 0.45); }
+}
+
+/* â”€â”€ Logotipo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Un poco mÃ¡s compacto, para dar espacio a la pregunta */
 .logo {
   position: absolute;
   top: 1%;
@@ -117,7 +139,7 @@
   filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.6));
 }
 
-/* ── Paneles de equipo ─────────────────────────────────── */
+/* â”€â”€ Paneles de equipo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .side {
   position: absolute;
   top: 6%;
@@ -162,7 +184,7 @@
   text-shadow: 0 3px 4px #000;
 }
 
-/* ── Cajas: ronda, timer, strikes ──────────────────────── */
+/* â”€â”€ Cajas: ronda, timer, strikes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .round,
 .timer,
 .strikes {
@@ -239,7 +261,7 @@
   50% { opacity: 0.65; }
 }
 
-/* ── Mini logo (esquina inferior izquierda) ────────────── */
+/* â”€â”€ Mini logo (esquina inferior izquierda) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .mini-logo {
   position: absolute;
   left: 4.8%;
@@ -261,7 +283,7 @@
   object-fit: contain;
 }
 
-/* ── Tablero central ───────────────────────────────────── */
+/* â”€â”€ Tablero central â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .board-frame {
   position: absolute;
   left: 25.5%;
@@ -336,7 +358,7 @@
   align-items: center;
 }
 
-/* El círculo se adapta a la altura disponible sin cortarse ni crecer de más */
+/* El cÃ­rculo se adapta a la altura disponible sin cortarse ni crecer de mÃ¡s */
 .number-circle {
   height: 78%;
   max-height: calc(31 * var(--u));
@@ -384,7 +406,7 @@
   text-shadow: 0 2px 3px #000;
 }
 
-/* ── Total ─────────────────────────────────────────────── */
+/* â”€â”€ Total â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .total {
   position: absolute;
   left: 41.3%;
@@ -415,5 +437,6 @@
 
 
 @media (prefers-reduced-motion: reduce) {
-  .bulb { animation: none; }
+  .bulb > circle,
+  .arch-glow { animation: none; }
 }
