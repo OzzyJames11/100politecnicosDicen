@@ -6,7 +6,13 @@
       <div class="yellow-right"></div>
 
       <!-- Arco central con focos -->
-      <svg class="arch" [attr.viewBox]="archViewBox" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        class="arch"
+        [attr.viewBox]="archViewBox"
+        [attr.data-mode]="arcState()"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <path class="arch-shadow" [attr.d]="archOuter" />
         <path class="arch-glow" [attr.d]="archOuter" />
         <path class="arch-gold" [attr.d]="archOuter" />
@@ -14,7 +20,7 @@
         <path class="arch-inner" [attr.d]="archInner" />
 
         @for (bulb of bulbs; track $index) {
-          <g class="bulb" [style.--i]="$index">
+          <g class="bulb" [style.--i]="$index" [style.--d]="bulbDist[$index]">
             <circle class="halo-outer" [attr.cx]="bulb.x" [attr.cy]="bulb.y" r="30" />
             <circle class="halo-inner" [attr.cx]="bulb.x" [attr.cy]="bulb.y" r="19" />
             <circle class="bulb-core" [attr.cx]="bulb.x" [attr.cy]="bulb.y" r="11" />
