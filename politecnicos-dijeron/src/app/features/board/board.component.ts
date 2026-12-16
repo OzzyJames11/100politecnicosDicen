@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -142,6 +143,10 @@ export class BoardComponent {
       .pipe(takeUntilDestroyed())
       .subscribe((event) => this.onGameEvent(event));
     this.game.connect('viewer');
+    effect(() => {
+      const { timerRunning, timerRemainingMs } = this.game.state();
+      this.audio.playUntilEnd('timer', timerRunning ? timerRemainingMs : null);
+    });
 
     const modeInterval = setInterval(() => {
       const next = (ARC_MODES.indexOf(this.arcMode()) + 1) % ARC_MODES.length;
@@ -150,6 +155,7 @@ export class BoardComponent {
 
     this.destroyRef.onDestroy(() => {
       this.game.disconnect();
+      this.audio.playUntilEnd('timer', null);
       clearTimeout(this.overlayTimeout);
       clearTimeout(this.partyTimeout);
       clearInterval(modeInterval);

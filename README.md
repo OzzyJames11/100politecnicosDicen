@@ -90,7 +90,18 @@ Corrige los puntajes desde el presentador y no desde Compass: el servidor solo l
 
 ## Sonidos
 
-Están en `politecnicos-dijeron/public/assets/sounds/`: `reveal.mp3` (acierto), `strike.mp3` y `time-up.mp3` (el temporizador llega a 0). Si falta alguno, el juego sigue funcionando sin ese sonido. Después de agregar uno hay que reconstruir el frontend.
+Están en `politecnicos-dijeron/public/assets/sounds/`:
+
+| Archivo | Cuándo suena |
+| --- | --- |
+| `reveal.mp3` | Se revela una respuesta acertada |
+| `strike.mp3` | Strike al equipo o de duelo |
+| `timer.mp3` | Reloj de los últimos segundos: termina justo cuando el temporizador llega a 0 |
+| `time-up.mp3` | Opcional: una vez, al llegar a 0 |
+
+`timer.mp3` dura 7 segundos. Con más tiempo, espera a que falten 7; con menos, suena solo su parte final. Se calla al pausar o reiniciar, y si lo cambias por otro se adapta a su duración.
+
+Si falta algún archivo, el juego sigue funcionando sin ese sonido. Después de agregar o cambiar uno hay que reconstruir con `docker compose up -d --build`.
 
 Volúmenes, límites del temporizador y otros ajustes: `politecnicos-dijeron/src/app/core/config/game.config.ts`.
 

@@ -1,6 +1,6 @@
 import { TeamId } from '../models/game.models';
 
-export type SoundId = 'reveal' | 'strike' | 'timeUp';
+export type SoundId = 'reveal' | 'strike' | 'timer' | 'timeUp';
 
 export interface SoundConfig {
   /** Ruta del archivo (relativa a `public/`). */
@@ -57,6 +57,9 @@ export const GAME_CONFIG: GameConfig = {
   sounds: {
     reveal: { src: 'assets/sounds/reveal.mp3', volume: 1 },
     strike: { src: 'assets/sounds/strike.mp3', volume: 1 },
+    // Reloj de los últimos segundos: se sincroniza para terminar justo en 0.
+    timer: { src: 'assets/sounds/timer.mp3', volume: 1 },
+    // Opcional (aún no existe el archivo): suena una vez al llegar a 0.
     timeUp: { src: 'assets/sounds/time-up.mp3', volume: 1 },
   },
 };
