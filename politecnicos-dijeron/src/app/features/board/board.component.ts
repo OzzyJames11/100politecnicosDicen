@@ -137,15 +137,7 @@ export class BoardComponent {
   private overlayTimeout?: ReturnType<typeof setTimeout>;
   private partyTimeout?: ReturnType<typeof setTimeout>;
 
-  // constructor() {
-  //   this.game.events$
-  //     .pipe(takeUntilDestroyed())
-  //     .subscribe((event) => this.onGameEvent(event));
-  //   this.game.connect('viewer', this.destroyRef);
-  //   this.destroyRef.onDestroy(() => clearTimeout(this.overlayTimeout));
-  // }
-
-    constructor() {
+  constructor() {
     this.game.events$
       .pipe(takeUntilDestroyed())
       .subscribe((event) => this.onGameEvent(event));
