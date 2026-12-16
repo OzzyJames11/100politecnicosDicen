@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, map, of, switchMap, tap } from 'rxjs';
 import { GAME_CONFIG } from '../config/game.config';
@@ -28,11 +28,23 @@ const createInitialState = (): GameState => ({
   history: [],
   teamNames: { ...GAME_CONFIG.defaultTeamNames },
   timerDuration: GAME_CONFIG.timerSeconds,
-  timerSeconds: GAME_CONFIG.timerSeconds,
+  timerRemainingMs: GAME_CONFIG.timerSeconds * 1000,
   timerRunning: false,
 });
 
+/** Cada cuánto se recalcula el tiempo restante mientras el temporizador corre. */
+const TIMER_REFRESH_MS = 100;
+/** Si el fin del tiempo se detecta más tarde que esto (pestaña suspendida), ya no suena. */
+const TIME_UP_TOLERANCE_MS = 2000;
+
 const EMPTY_ROUND: RoundState = { revealed: [], missed: [], strikes: 0 };
+
+/** Estado con ese tiempo restante; al llegar a 0 el temporizador se detiene. */
+const withRemaining = (s: GameState, ms: number): GameState => ({
+  ...s,
+  timerRemainingMs: Math.max(0, ms),
+  timerRunning: s.timerRunning && ms > 0,
+});
 
 interface DeckLoad {
   status: LoadStatus;
@@ -59,6 +71,8 @@ export class GameService {
   private role: Role | null = null;
   private unlisten?: () => void;
   private timerId?: ReturnType<typeof setInterval>;
+  /** Hora local en que termina el temporizador; null si está detenido. */
+  private timerDeadline: number | null = null;
   private transitionTimeout?: ReturnType<typeof setTimeout>;
 
   // ── Lectura ───────────────────────────────────────────────
@@ -67,7 +81,7 @@ export class GameService {
   readonly connectionStatus = this.sync.status;
   /** true mientras se voltean las tarjetas antes de cambiar de pregunta. */
   readonly transitioning = computed(() => this._state().transitioning);
-  /** Eventos efímeros (reveal/strike/timeUp) recibidos del presentador. */
+  /** Eventos efímeros del tablero: reveal y strike llegan del presentador; timeUp es local. */
   readonly events$ = this.eventsSubject.asObservable();
 
   private readonly deck = computed(() => this._state().deck);
@@ -102,12 +116,19 @@ export class GameService {
       ? 0
       : this.round().revealed.reduce((sum, i) => sum + (this.answers()[i]?.puntos ?? 0), 0),
   );
+  /** Segundos que se muestran. */
+  readonly timerSeconds = computed(() => Math.ceil(this._state().timerRemainingMs / 1000));
   readonly timerLabel = computed(() => {
-    const s = this._state().timerSeconds;
+    const s = this.timerSeconds();
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   });
 
   constructor() {
+    // Los navegadores frenan las pestañas ocultas: al volver se recalcula de inmediato.
+    const refresh = () => this.tick();
+    document.addEventListener('visibilitychange', refresh);
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', refresh));
+
     toObservable(this.deck)
       .pipe(
         tap(() => {
@@ -176,7 +197,6 @@ export class GameService {
   /** Elegir un mazo inicia una partida nueva (conserva los nombres de equipo y el tiempo elegido). */
   selectDeck(deck: string): void {
     if (!this.isHost || this.transitioning()) return;
-    this.stopTimerLoop();
     this.commit((s) =>
       this.withTimerReset({
         ...createInitialState(),
@@ -272,7 +292,6 @@ export class GameService {
   /** Limpia la pregunta actual (respuestas, puntos de ronda y strikes) y el temporizador. Conserva puntajes y nombres. */
   clearBoard(): void {
     if (!this.isHost || this.transitioning()) return;
-    this.stopTimerLoop();
     this.commit((s) => this.withRound(this.withTimerReset(s), () => EMPTY_ROUND));
   }
 
@@ -285,21 +304,18 @@ export class GameService {
   }
 
   startTimer(): void {
-    const { timerRunning, timerSeconds } = this._state();
-    if (!this.isHost || timerRunning || timerSeconds <= 0) return;
+    const { timerRunning, timerRemainingMs } = this._state();
+    if (!this.isHost || timerRunning || timerRemainingMs <= 0) return;
     this.commit((s) => ({ ...s, timerRunning: true }));
-    this.timerId = setInterval(() => this.tick(), 1000);
   }
 
   pauseTimer(): void {
     if (!this.isHost) return;
-    this.stopTimerLoop();
     this.commit((s) => ({ ...s, timerRunning: false }));
   }
 
   resetTimer(): void {
     if (!this.isHost) return;
-    this.stopTimerLoop();
     this.commit((s) => this.withTimerReset(s));
   }
 
@@ -344,7 +360,6 @@ export class GameService {
       return;
     }
 
-    this.stopTimerLoop();
     this.commit((s) => ({ ...this.withTimerReset(s), transitioning: true }));
 
     this.transitionTimeout = setTimeout(() => {
@@ -360,7 +375,7 @@ export class GameService {
   }
 
   private withTimerReset(s: GameState): GameState {
-    return { ...s, timerSeconds: s.timerDuration, timerRunning: false };
+    return { ...s, timerRemainingMs: s.timerDuration * 1000, timerRunning: false };
   }
 
   /** Copia del estado con la ronda de la pregunta actual modificada. */
@@ -385,15 +400,42 @@ export class GameService {
     this.commit((s) => this.withRound(s, update));
   }
 
+  /**
+   * Cada vista cuenta contra su propio reloj a partir del último estado recibido, así
+   * el tablero sigue aunque el navegador suspenda la pestaña del presentador.
+   */
+  private syncTimer(): void {
+    this.stopTimerLoop();
+    const { timerRunning, timerRemainingMs } = this._state();
+    if (!timerRunning) return;
+    this.timerDeadline = Date.now() + timerRemainingMs;
+    this.timerId = setInterval(() => this.tick(), TIMER_REFRESH_MS);
+  }
+
   private tick(): void {
-    const seconds = Math.max(0, this._state().timerSeconds - 1);
-    const finished = seconds === 0;
-    if (finished) this.stopTimerLoop();
-    this.commit((s) => ({ ...s, timerSeconds: seconds, timerRunning: !finished }));
-    if (finished) this.emit({ kind: 'timeUp' });
+    const deadline = this.timerDeadline;
+    if (deadline === null) return;
+    if (Date.now() < deadline) {
+      this._state.update((s) => this.withCurrentTimer(s));
+    } else if (this.isHost) {
+      this.commit((s) => s); // publica que el tiempo terminó
+    } else {
+      this._state.update((s) => this.withCurrentTimer(s));
+      this.stopTimerLoop();
+      this.announceTimeUp(deadline);
+    }
+  }
+
+  private withCurrentTimer(s: GameState): GameState {
+    return this.timerDeadline === null ? s : withRemaining(s, this.timerDeadline - Date.now());
+  }
+
+  private announceTimeUp(deadline: number): void {
+    if (Date.now() - deadline <= TIME_UP_TOLERANCE_MS) this.eventsSubject.next({ kind: 'timeUp' });
   }
 
   private stopTimerLoop(): void {
+    this.timerDeadline = null;
     if (this.timerId !== undefined) {
       clearInterval(this.timerId);
       this.timerId = undefined;
@@ -402,7 +444,8 @@ export class GameService {
 
   /** Aplica un cambio de estado y lo publica a las demás vistas. */
   private commit(update: (s: GameState) => GameState): void {
-    this._state.update((s) => ({ ...update(s), revision: s.revision + 1 }));
+    this._state.update((s) => ({ ...update(this.withCurrentTimer(s)), revision: s.revision + 1 }));
+    this.syncTimer();
     this.publish();
   }
 
@@ -418,24 +461,42 @@ export class GameService {
    * Al (re)autenticarse, el host retoma el estado guardado en el servidor, si existe.
    * Si solo se cortó la conexión, conserva lo que hizo mientras estaba sin red.
    */
-  private adopt(snapshot: GameState | null): void {
-    this.stopTimerLoop();
+  private adopt(snapshot: GameState | null, ageMs: number): void {
     this.cancelTransition();
     this.commit((s) => {
       const localIsNewer =
         !snapshot || (s.gameId === snapshot.gameId && s.revision > snapshot.revision);
-      const latest = localIsNewer ? s : { ...createInitialState(), ...snapshot };
-      return { ...latest, timerRunning: false, transitioning: false };
+      const latest = localIsNewer ? s : this.received(snapshot, ageMs);
+      return { ...latest, transitioning: false };
     });
+  }
+
+  /** Estado recibido, con el temporizador descontando el tiempo que lleva publicado. */
+  private received(state: GameState, ageMs: number): GameState {
+    const complete = { ...createInitialState(), ...state };
+    return complete.timerRunning
+      ? withRemaining(complete, complete.timerRemainingMs - ageMs)
+      : complete;
+  }
+
+  /** Muestra en el tablero un estado recibido. */
+  private show(state: GameState): void {
+    const deadline = this.timerDeadline;
+    this._state.set(state);
+    this.syncTimer();
+    // El aviso del presentador puede llegar justo antes de que termine la cuenta local.
+    if (deadline !== null && !state.timerRunning && state.timerRemainingMs === 0) {
+      this.announceTimeUp(deadline);
+    }
   }
 
   private handleMessage(msg: SyncMessage): void {
     switch (msg.type) {
       case 'AUTH_OK':
-        if (this.isHost) this.adopt(msg.state);
+        if (this.isHost) this.adopt(msg.state, msg.ageMs ?? 0);
         break;
       case 'STATE':
-        if (this.role === 'viewer') this._state.set({ ...createInitialState(), ...msg.state });
+        if (this.role === 'viewer') this.show(this.received(msg.state, msg.ageMs ?? 0));
         break;
       case 'EVENT':
         if (this.role === 'viewer') this.eventsSubject.next(msg.event);

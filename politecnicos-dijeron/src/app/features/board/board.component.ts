@@ -131,7 +131,7 @@ export class BoardComponent {
   protected readonly timerCritical = computed(
     () =>
       this.game.state().timerRunning &&
-      this.game.state().timerSeconds <= GAME_CONFIG.timerWarningSeconds,
+      this.game.timerSeconds() <= GAME_CONFIG.timerWarningSeconds,
   );
 
   private overlayTimeout?: ReturnType<typeof setTimeout>;

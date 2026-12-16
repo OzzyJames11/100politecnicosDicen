@@ -60,7 +60,8 @@ export interface GameState {
   teamNames: Record<TeamId, string>;
   /** Duración elegida por el presentador: valor al que vuelve el temporizador. */
   timerDuration: number;
-  timerSeconds: number;
+  /** Tiempo restante al publicarse el estado; desde ahí cada vista sigue la cuenta. */
+  timerRemainingMs: number;
   timerRunning: boolean;
 }
 
@@ -70,10 +71,13 @@ export type GameEvent =
   | { kind: 'strike'; count: number }
   | { kind: 'timeUp' };
 
-/** Protocolo WebSocket (mismo contrato que implementa el backend). */
+/**
+ * Protocolo WebSocket (mismo contrato que implementa el backend).
+ * `ageMs`: cuánto hace que el servidor recibió ese estado (solo en los que entrega al conectar).
+ */
 export type SyncMessage =
-  | { type: 'STATE'; state: GameState }
+  | { type: 'STATE'; state: GameState; ageMs?: number }
   | { type: 'EVENT'; event: GameEvent }
   | { type: 'AUTH'; pin: string }
-  | { type: 'AUTH_OK'; state: GameState | null }
+  | { type: 'AUTH_OK'; state: GameState | null; ageMs?: number }
   | { type: 'AUTH_FAIL' };

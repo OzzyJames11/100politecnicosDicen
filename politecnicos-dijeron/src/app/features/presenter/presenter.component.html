@@ -259,7 +259,7 @@
             <button
               type="button"
               class="btn min-h-12 bg-emerald-600 text-sm hover:bg-emerald-500"
-              [disabled]="game.state().timerRunning || game.state().timerSeconds === 0"
+              [disabled]="game.state().timerRunning || game.timerSeconds() === 0"
               (click)="game.startTimer()"
             >
               Iniciar

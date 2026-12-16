@@ -41,7 +41,7 @@ async def _run_host(ws: WebSocket) -> None:
         await ws.close(code=CLOSE_UNAUTHORIZED)
         return
     await hub.set_host(ws, CLOSE_REPLACED)
-    await ws.send_json({"type": "AUTH_OK", "state": hub.state})
+    await ws.send_json({"type": "AUTH_OK", "state": hub.state, "ageMs": hub.age_ms})
     try:
         while True:
             msg = await ws.receive_json()

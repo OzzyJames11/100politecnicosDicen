@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 
 from fastapi import WebSocket
 from pymongo.errors import PyMongoError
@@ -17,10 +18,18 @@ class Hub:
         self._viewers: set[WebSocket] = set()
         self._host: WebSocket | None = None
         self.state: dict | None = None
+        self._state_at = 0.0
         self._unsaved = asyncio.Event()
 
+    @property
+    def age_ms(self) -> int:
+        """Antigüedad del estado: quien se conecta la usa para ajustar el temporizador."""
+        return max(0, int((time.time() - self._state_at) * 1000))
+
     async def restore(self) -> None:
-        self.state = await games.load_latest()
+        saved = await games.load_latest()
+        if saved is not None:
+            self.state, self._state_at = saved
 
     async def flush(self) -> None:
         """Guarda el último estado si hay cambios pendientes."""
@@ -44,7 +53,7 @@ class Hub:
     async def add_viewer(self, ws: WebSocket) -> None:
         self._viewers.add(ws)
         if self.state is not None:
-            await ws.send_json({"type": "STATE", "state": self.state})
+            await ws.send_json({"type": "STATE", "state": self.state, "ageMs": self.age_ms})
 
     def remove_viewer(self, ws: WebSocket) -> None:
         self._viewers.discard(ws)
@@ -64,6 +73,7 @@ class Hub:
     async def relay(self, message: dict) -> None:
         if message["type"] == "STATE":
             self.state = message.get("state", self.state)
+            self._state_at = time.time()
             self._unsaved.set()
         viewers = list(self._viewers)
         results = await asyncio.gather(

@@ -148,11 +148,12 @@ describe('GameService (presentador)', () => {
   describe('recuperación de la partida', () => {
     const saved = (changes: Partial<GameState>): GameState => ({ ...game.state(), ...changes });
 
-    it('retoma la partida guardada en el servidor', () => {
+    it('retoma la partida guardada en el servidor, con el temporizador en marcha', () => {
       const state = saved({ gameId: 'otra', scores: { A: 50, B: 20 }, timerRunning: true });
-      sync.receive({ type: 'AUTH_OK', state });
+      sync.receive({ type: 'AUTH_OK', state, ageMs: 4_000 });
       expect(game.state().scores).toEqual({ A: 50, B: 20 });
-      expect(game.state().timerRunning).toBe(false);
+      expect(game.timerSeconds()).toBe(6);
+      expect(game.state().timerRunning).toBe(true);
     });
 
     it('tras un corte conserva lo hecho sin conexión', () => {
@@ -178,13 +179,13 @@ describe('GameService (presentador)', () => {
   });
 
   describe('temporizador', () => {
-    it('dura 10 s por defecto y avisa al llegar a 0', () => {
-      expect(game.state().timerSeconds).toBe(10);
+    it('dura 10 s por defecto y se detiene en 0', () => {
+      expect(game.timerSeconds()).toBe(10);
       game.startTimer();
       vi.advanceTimersByTime(9_000);
-      expect(sync.events).toEqual([]);
+      expect(game.timerSeconds()).toBe(1);
       vi.advanceTimersByTime(1_000);
-      expect(sync.events).toEqual([{ kind: 'timeUp' }]);
+      expect(game.timerSeconds()).toBe(0);
       expect(game.state().timerRunning).toBe(false);
     });
 
@@ -193,11 +194,11 @@ describe('GameService (presentador)', () => {
       game.startTimer();
       vi.advanceTimersByTime(3_000);
       game.resetTimer();
-      expect(game.state().timerSeconds).toBe(25);
+      expect(game.timerSeconds()).toBe(25);
       goTo(1);
-      expect(game.state().timerSeconds).toBe(25);
+      expect(game.timerSeconds()).toBe(25);
       game.selectDeck('Partida_02');
-      expect(game.state().timerSeconds).toBe(25);
+      expect(game.timerSeconds()).toBe(25);
     });
 
     it('limita la duración y no la cambia mientras corre', () => {
@@ -229,5 +230,69 @@ describe('GameService (presentador)', () => {
       expect(game.round().strikes).toBe(0);
       expect(game.round().revealed).toEqual([0]);
     });
+  });
+});
+
+describe('GameService (tablero)', () => {
+  let game: GameService;
+  let sync: FakeSync;
+  let events: GameEvent[];
+
+  const receive = (changes: Partial<GameState>, ageMs?: number): void =>
+    sync.receive({ type: 'STATE', state: { ...game.state(), ...changes }, ageMs });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sync = new FakeSync();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SyncService, useValue: sync },
+        { provide: QuestionsRepository, useValue: { load: () => of(QUESTIONS) } },
+      ],
+    });
+    game = TestBed.inject(GameService);
+    events = [];
+    game.events$.subscribe((event) => events.push(event));
+    game.connect('viewer');
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('sigue la cuenta hasta 0 y suena una vez aunque el presentador no envíe nada más', () => {
+    receive({ timerRemainingMs: 10_000, timerRunning: true });
+    vi.advanceTimersByTime(6_000);
+    expect(game.timerSeconds()).toBe(4);
+    vi.advanceTimersByTime(4_000);
+    expect(game.timerSeconds()).toBe(0);
+    receive({ timerRemainingMs: 0, timerRunning: false });
+    expect(events).toEqual([{ kind: 'timeUp' }]);
+  });
+
+  it('suena si el aviso del presentador llega antes que el fin de la cuenta local', () => {
+    receive({ timerRemainingMs: 10_000, timerRunning: true });
+    vi.advanceTimersByTime(9_980);
+    receive({ timerRemainingMs: 0, timerRunning: false });
+    vi.advanceTimersByTime(1_000);
+    expect(events).toEqual([{ kind: 'timeUp' }]);
+  });
+
+  it('al volver de una suspensión se pone al día sin sonar tarde', () => {
+    receive({ timerRemainingMs: 10_000, timerRunning: true });
+    vi.setSystemTime(Date.now() + 7_000); // los timers no corrieron
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(game.timerSeconds()).toBe(3);
+    vi.setSystemTime(Date.now() + 60_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(game.timerSeconds()).toBe(0);
+    expect(events).toEqual([]);
+  });
+
+  it('se detiene al pausar y descuenta la antigüedad del estado al conectarse', () => {
+    receive({ timerRemainingMs: 10_000, timerRunning: true }, 3_000);
+    expect(game.timerSeconds()).toBe(7);
+    receive({ timerRemainingMs: 5_000, timerRunning: false });
+    vi.advanceTimersByTime(3_000);
+    expect(game.timerSeconds()).toBe(5);
+    expect(events).toEqual([]);
   });
 });

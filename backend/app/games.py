@@ -6,10 +6,13 @@ from .db import get_db
 COLLECTION = "partidas"
 
 
-async def load_latest() -> dict | None:
-    """Estado de la partida modificada más recientemente."""
+async def load_latest() -> tuple[dict, float] | None:
+    """Estado de la partida modificada más recientemente y cuándo se guardó (epoch)."""
     game = await get_db()[COLLECTION].find_one(sort=[("actualizadaEn", -1)])
-    return game["estado"] if game else None
+    if game is None:
+        return None
+    saved_at = game["actualizadaEn"].replace(tzinfo=timezone.utc).timestamp()
+    return game["estado"], saved_at
 
 
 async def save(state: dict) -> None:
