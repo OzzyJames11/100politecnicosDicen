@@ -23,6 +23,7 @@ const createInitialState = (): GameState => ({
   transitioning: false,
   scores: { A: 0, B: 0 },
   teamNames: { ...GAME_CONFIG.defaultTeamNames },
+  timerDuration: GAME_CONFIG.timerSeconds,
   timerSeconds: GAME_CONFIG.timerSeconds,
   timerRunning: false,
 });
@@ -142,11 +143,18 @@ export class GameService {
   }
 
   // ── Acciones del presentador ──────────────────────────────
-  /** Elegir un mazo inicia una partida nueva (conserva los nombres de equipo). */
+  /** Elegir un mazo inicia una partida nueva (conserva los nombres de equipo y el tiempo elegido). */
   selectDeck(deck: string): void {
     if (!this.isHost || this.transitioning()) return;
     this.stopTimerLoop();
-    this.commit((s) => ({ ...createInitialState(), teamNames: s.teamNames, deck }));
+    this.commit((s) =>
+      this.withTimerReset({
+        ...createInitialState(),
+        teamNames: s.teamNames,
+        timerDuration: s.timerDuration,
+        deck,
+      }),
+    );
   }
 
   reveal(index: number): void {
@@ -234,7 +242,17 @@ export class GameService {
   resetTimer(): void {
     if (!this.isHost) return;
     this.stopTimerLoop();
-    this.commit((s) => ({ ...s, timerSeconds: GAME_CONFIG.timerSeconds, timerRunning: false }));
+    this.commit((s) => this.withTimerReset(s));
+  }
+
+  /** Cambia la duración del temporizador y lo deja listo con ese tiempo. */
+  setTimerDuration(seconds: number): void {
+    if (!this.isHost || this._state().timerRunning || !Number.isFinite(seconds)) return;
+    const timerDuration = Math.min(
+      GAME_CONFIG.timerMaxSeconds,
+      Math.max(GAME_CONFIG.timerMinSeconds, Math.round(seconds)),
+    );
+    this.commit((s) => this.withTimerReset({ ...s, timerDuration }));
   }
 
   // ── Internos ──────────────────────────────────────────────
@@ -284,7 +302,7 @@ export class GameService {
   }
 
   private withTimerReset(s: GameState): GameState {
-    return { ...s, timerSeconds: GAME_CONFIG.timerSeconds, timerRunning: false };
+    return { ...s, timerSeconds: s.timerDuration, timerRunning: false };
   }
 
   /** Copia del estado con la ronda de la pregunta actual modificada. */

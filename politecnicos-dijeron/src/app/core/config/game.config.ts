@@ -16,8 +16,11 @@ export interface GameConfig {
   flipDurationMs: number;
   /** Espera antes de cambiar de pregunta: debe ser mayor que `flipDurationMs`. */
   questionChangeDelayMs: number;
-  /** Duración del temporizador de cada ronda, en segundos. */
+  /** Duración inicial del temporizador, en segundos (el presentador puede cambiarla). */
   timerSeconds: number;
+  /** Límites de la duración que puede elegir el presentador, en segundos. */
+  timerMinSeconds: number;
+  timerMaxSeconds: number;
   /** En los últimos N segundos el timer del board parpadea en rojo. */
   timerWarningSeconds: number;
   /** Cantidad de strikes que dispara el aviso de "máximo de strikes". */
@@ -41,7 +44,9 @@ export const GAME_CONFIG: GameConfig = {
   questionsUrl: 'assets/data/preguntas.json',
   flipDurationMs: FLIP_DURATION_MS,
   questionChangeDelayMs: FLIP_DURATION_MS + 100,
-  timerSeconds: 30,
+  timerSeconds: 10,
+  timerMinSeconds: 1,
+  timerMaxSeconds: 300,
   timerWarningSeconds: 5,
   maxStrikes: 3,
   strikeOverlayMs: 2000,

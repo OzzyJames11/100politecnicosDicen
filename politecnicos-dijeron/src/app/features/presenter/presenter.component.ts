@@ -7,6 +7,15 @@ import { TeamId } from '../../core/models/game.models';
 import { GameService } from '../../core/services/game.service';
 import { QuestionsRepository } from '../../core/services/questions.repository';
 
+/** Segundos que suman o restan los botones del temporizador. */
+const TIMER_STEP = 5;
+
+/** Lee un entero ≥ 0 de un campo de texto; null si no es válido. */
+const readInteger = (input: HTMLInputElement): number | null => {
+  const text = input.value.trim();
+  return /^\d{1,5}$/.test(text) ? Number(text) : null;
+};
+
 /** Vista del presentador (mobile-first): pantalla de PIN + controles del juego. */
 @Component({
   selector: 'app-presenter',
@@ -18,6 +27,7 @@ export class PresenterComponent {
   protected readonly game = inject(GameService);
   protected readonly teams = TEAMS;
   protected readonly maxStrikes = GAME_CONFIG.maxStrikes;
+  protected readonly timerStep = TIMER_STEP;
   protected readonly maxNameLength = GAME_CONFIG.maxTeamNameLength;
   protected readonly decks = toSignal(inject(QuestionsRepository).decks(), {
     initialValue: [] as string[],
@@ -53,6 +63,14 @@ export class PresenterComponent {
 
   protected onSelectQuestion(event: Event): void {
     this.game.goToQuestion(Number((event.target as HTMLSelectElement).value));
+  }
+
+  protected onTimerDuration(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const seconds = readInteger(input);
+    if (seconds !== null) this.game.setTimerDuration(seconds);
+    // Refleja el valor aplicado (o el anterior, si lo escrito no era válido).
+    input.value = String(this.game.state().timerDuration);
   }
 
   protected onRename(team: TeamId, event: Event): void {

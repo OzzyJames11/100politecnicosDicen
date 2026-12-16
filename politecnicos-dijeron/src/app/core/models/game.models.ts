@@ -41,6 +41,8 @@ export interface GameState {
   scores: Record<TeamId, number>;
   /** Nombres editables de los equipos (puede quedar vacío: se usa el nombre por defecto). */
   teamNames: Record<TeamId, string>;
+  /** Duración elegida por el presentador: valor al que vuelve el temporizador. */
+  timerDuration: number;
   timerSeconds: number;
   timerRunning: boolean;
 }

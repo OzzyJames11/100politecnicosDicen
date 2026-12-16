@@ -90,6 +90,40 @@ describe('GameService (presentador)', () => {
     });
   });
 
+  describe('temporizador', () => {
+    it('dura 10 s por defecto y avisa al llegar a 0', () => {
+      expect(game.state().timerSeconds).toBe(10);
+      game.startTimer();
+      vi.advanceTimersByTime(9_000);
+      expect(sync.events).toEqual([]);
+      vi.advanceTimersByTime(1_000);
+      expect(sync.events).toEqual([{ kind: 'timeUp' }]);
+      expect(game.state().timerRunning).toBe(false);
+    });
+
+    it('conserva la duración elegida al reiniciar, cambiar de pregunta y de mazo', () => {
+      game.setTimerDuration(25);
+      game.startTimer();
+      vi.advanceTimersByTime(3_000);
+      game.resetTimer();
+      expect(game.state().timerSeconds).toBe(25);
+      goTo(1);
+      expect(game.state().timerSeconds).toBe(25);
+      game.selectDeck('Partida_02');
+      expect(game.state().timerSeconds).toBe(25);
+    });
+
+    it('limita la duración y no la cambia mientras corre', () => {
+      game.setTimerDuration(0);
+      expect(game.state().timerDuration).toBe(GAME_CONFIG.timerMinSeconds);
+      game.setTimerDuration(9_999);
+      expect(game.state().timerDuration).toBe(GAME_CONFIG.timerMaxSeconds);
+      game.startTimer();
+      game.setTimerDuration(10);
+      expect(game.state().timerDuration).toBe(GAME_CONFIG.timerMaxSeconds);
+    });
+  });
+
   describe('strikes', () => {
     it('el strike de duelo se anuncia sin consumir los del equipo', () => {
       game.duelStrike();
