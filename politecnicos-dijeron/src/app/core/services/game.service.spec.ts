@@ -89,4 +89,24 @@ describe('GameService (presentador)', () => {
       expect(game.questionNumber()).toBe(1);
     });
   });
+
+  describe('strikes', () => {
+    it('el strike de duelo se anuncia sin consumir los del equipo', () => {
+      game.duelStrike();
+      expect(sync.events).toEqual([{ kind: 'strike', count: 1 }]);
+      expect(game.round().strikes).toBe(0);
+
+      for (let i = 0; i < 4; i++) game.strike();
+      expect(game.round().strikes).toBe(3);
+      expect(game.strikesMaxed()).toBe(true);
+    });
+
+    it('se pueden reiniciar sin perder las respuestas reveladas', () => {
+      game.reveal(0);
+      game.strike();
+      game.resetStrikes();
+      expect(game.round().strikes).toBe(0);
+      expect(game.round().revealed).toEqual([0]);
+    });
+  });
 });

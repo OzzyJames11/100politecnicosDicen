@@ -191,6 +191,18 @@ export class GameService {
     this.emit({ kind: 'strike', count: this.round().strikes });
   }
 
+  /** Strike del duelo 1 vs 1: solo sonido y animación, no consume los strikes del equipo. */
+  duelStrike(): void {
+    if (!this.isHost || this.transitioning()) return;
+    this.emit({ kind: 'strike', count: 1 });
+  }
+
+  /** Vuelve los strikes a 0 (p. ej. cuando la pregunta pasa al otro equipo). */
+  resetStrikes(): void {
+    if (!this.isHost || this.round().strikes === 0) return;
+    this.updateRound((r) => ({ ...r, strikes: 0 }));
+  }
+
   /** Limpia la pregunta actual (respuestas, puntos de ronda y strikes) y el temporizador. Conserva puntajes y nombres. */
   clearBoard(): void {
     if (!this.isHost || this.transitioning()) return;
