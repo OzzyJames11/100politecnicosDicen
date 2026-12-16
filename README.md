@@ -96,19 +96,7 @@ Volúmenes, límites del temporizador y otros ajustes: `politecnicos-dijeron/src
 
 ## Desarrollo
 
-`ng serve` sirve solo el frontend y necesita el backend en `localhost:8000`, que normalmente no se publica. Si no lo encuentra, la terminal muestra `ECONNREFUSED` y el PIN no entra. Para publicarlo, agrega esta línea al `.env` de tu equipo (no al del servidor):
-
-```dotenv
-COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
-```
-
-Luego, desde la raíz del proyecto:
-
-```bash
-docker compose up -d --build
-```
-
-Y en otra terminal:
+Con Docker encendido, `ng serve` muestra los cambios del frontend al instante. Usa el backend a través de la aplicación de Docker, en `localhost:8080`; si tu `HTTP_PORT` es otro, cámbialo en `politecnicos-dijeron/proxy.conf.json`.
 
 ```bash
 cd politecnicos-dijeron

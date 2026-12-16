@@ -1,6 +1,0 @@
-# Solo para desarrollo: publica el backend en este equipo para usar `ng serve`.
-# Se activa con COMPOSE_FILE en .env (ver README). No se usa en el servidor.
-services:
-  politecnicos-backend:
-    ports:
-      - "127.0.0.1:8000:8000"
