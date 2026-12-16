@@ -39,6 +39,12 @@ export class PresenterComponent {
   protected readonly pinDenied = computed(() => this.status() === 'denied');
   protected readonly connecting = computed(() => this.locked() && this.status() === 'connecting');
 
+  /** Cambios de puntaje, del más reciente al más antiguo. */
+  protected readonly history = computed(() => [...this.game.state().history].reverse());
+  protected readonly allVisible = computed(() =>
+    this.game.answers().every((_, i) => this.game.isRevealed(i)),
+  );
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.game.disconnect());
     effect(() => {
@@ -63,6 +69,23 @@ export class PresenterComponent {
 
   protected onSelectQuestion(event: Event): void {
     this.game.goToQuestion(Number((event.target as HTMLSelectElement).value));
+  }
+
+  protected onShowMissed(): void {
+    const pending = this.game.roundPoints();
+    if (
+      pending === 0 ||
+      confirm(`Aún no asignas los ${pending} puntos en juego. ¿Mostrar las respuestas faltantes?`)
+    ) {
+      this.game.showMissed();
+    }
+  }
+
+  protected onScore(team: TeamId, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const score = readInteger(input);
+    if (score !== null) this.game.setScore(team, score);
+    input.value = String(this.game.state().scores[team]);
   }
 
   protected onTimerDuration(event: Event): void {

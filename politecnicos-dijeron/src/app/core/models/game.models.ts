@@ -22,11 +22,22 @@ export type Role = 'host' | 'viewer';
 
 /** Lo jugado en una pregunta. Se conserva para poder volver a ella tal como quedó. */
 export interface RoundState {
-  /** Índices de las respuestas acertadas. */
+  /** Índices de las respuestas acertadas: las únicas que suman puntos. */
   revealed: number[];
-  /** Puntos acumulados de la ronda, aún sin asignar a un equipo. */
-  roundPoints: number;
+  /** Índices de las respuestas que nadie acertó y solo se mostraron: nunca suman. */
+  missed: number[];
   strikes: number;
+}
+
+/** Cambio de puntaje. `points` es la diferencia aplicada, así que deshacer es restarla. */
+export interface ScoreEntry {
+  /** `award`: puntos de una pregunta; `edit`: corrección escrita a mano. */
+  kind: 'award' | 'edit';
+  team: TeamId;
+  points: number;
+  questionIndex: number;
+  /** Fecha y hora en formato ISO. */
+  at: string;
 }
 
 /** Estado serializable del juego: única fuente de verdad (la mantiene el presentador). */
@@ -39,6 +50,8 @@ export interface GameState {
   /** true mientras se voltean las tarjetas antes de cambiar de pregunta. */
   transitioning: boolean;
   scores: Record<TeamId, number>;
+  /** Cambios de puntaje, del más antiguo al más reciente. */
+  history: ScoreEntry[];
   /** Nombres editables de los equipos (puede quedar vacío: se usa el nombre por defecto). */
   teamNames: Record<TeamId, string>;
   /** Duración elegida por el presentador: valor al que vuelve el temporizador. */

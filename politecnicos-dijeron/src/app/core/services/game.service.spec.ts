@@ -73,7 +73,7 @@ describe('GameService (presentador)', () => {
       goTo(0);
       expect(game.round().revealed).toEqual([1]);
       expect(game.round().strikes).toBe(1);
-      expect(game.round().roundPoints).toBe(30);
+      expect(game.roundPoints()).toBe(30);
     });
 
     it('oculta las tarjetas mientras cambia de pregunta', () => {
@@ -87,6 +87,61 @@ describe('GameService (presentador)', () => {
       goTo(99);
       goTo(-1);
       expect(game.questionNumber()).toBe(1);
+    });
+  });
+
+  describe('puntajes', () => {
+    it('solo suma las respuestas acertadas y solo al asignarlas', () => {
+      game.reveal(0);
+      game.reveal(1);
+      expect(game.state().scores).toEqual({ A: 0, B: 0 });
+
+      game.showMissed();
+      expect(game.isRevealed(3)).toBe(true);
+      expect(game.isMissed(3)).toBe(true);
+      expect(game.roundPoints()).toBe(70);
+
+      game.assignPoints('B');
+      expect(game.state().scores).toEqual({ A: 0, B: 70 });
+      expect(game.roundPoints()).toBe(0);
+    });
+
+    it('lo revelado después de asignar no suma, ni al volver a la pregunta ni al limpiarla', () => {
+      game.reveal(0);
+      game.assignPoints('A');
+      game.reveal(1);
+      expect(game.isMissed(1)).toBe(true);
+      game.assignPoints('B');
+
+      goTo(1);
+      goTo(0);
+      expect(game.isRevealed(0)).toBe(true);
+      game.clearBoard();
+      game.reveal(0);
+      game.assignPoints('B');
+      expect(game.state().scores).toEqual({ A: 40, B: 0 });
+    });
+
+    it('deshacer devuelve los puntos a la pregunta para darlos al otro equipo', () => {
+      game.reveal(0);
+      game.assignPoints('A');
+      game.reveal(1);
+      game.undoScore();
+      expect(game.state().scores).toEqual({ A: 0, B: 0 });
+      expect(game.roundPoints()).toBe(40);
+      game.assignPoints('B');
+      expect(game.state().scores).toEqual({ A: 0, B: 40 });
+    });
+
+    it('permite escribir el puntaje y deshacer la corrección', () => {
+      game.setScore('A', 120);
+      game.setScore('A', 100);
+      expect(game.state().scores.A).toBe(100);
+      expect(game.state().history.map((e) => e.points)).toEqual([120, -20]);
+      game.undoScore();
+      expect(game.state().scores.A).toBe(120);
+      game.setScore('A', -5);
+      expect(game.state().scores.A).toBe(120);
     });
   });
 

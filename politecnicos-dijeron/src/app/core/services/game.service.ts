@@ -10,6 +10,7 @@ import {
   Respuesta,
   Role,
   RoundState,
+  ScoreEntry,
   SyncMessage,
   TeamId,
 } from '../models/game.models';
@@ -22,13 +23,14 @@ const createInitialState = (): GameState => ({
   rounds: {},
   transitioning: false,
   scores: { A: 0, B: 0 },
+  history: [],
   teamNames: { ...GAME_CONFIG.defaultTeamNames },
   timerDuration: GAME_CONFIG.timerSeconds,
   timerSeconds: GAME_CONFIG.timerSeconds,
   timerRunning: false,
 });
 
-const EMPTY_ROUND: RoundState = { revealed: [], roundPoints: 0, strikes: 0 };
+const EMPTY_ROUND: RoundState = { revealed: [], missed: [], strikes: 0 };
 
 interface DeckLoad {
   status: LoadStatus;
@@ -84,7 +86,20 @@ export class GameService {
     return (transitioning ? undefined : rounds[questionIndex]) ?? EMPTY_ROUND;
   });
   readonly strikesMaxed = computed(() => this.round().strikes >= GAME_CONFIG.maxStrikes);
-  private readonly revealedSet = computed(() => new Set(this.round().revealed));
+  private readonly visibleAnswers = computed(
+    () => new Set([...this.round().revealed, ...this.round().missed]),
+  );
+  /** Asignación vigente de la pregunta actual: cada pregunta da puntos una sola vez. */
+  readonly award = computed<ScoreEntry | undefined>(() => {
+    const { history, questionIndex } = this._state();
+    return history.find((e) => e.kind === 'award' && e.questionIndex === questionIndex);
+  });
+  /** Puntos en juego: suma de las respuestas acertadas, o 0 si ya se asignaron. */
+  readonly roundPoints = computed(() =>
+    this.award()
+      ? 0
+      : this.round().revealed.reduce((sum, i) => sum + (this.answers()[i]?.puntos ?? 0), 0),
+  );
   readonly timerLabel = computed(() => {
     const s = this._state().timerSeconds;
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -106,14 +121,20 @@ export class GameService {
       });
   }
 
+  /** true si la respuesta está a la vista, acertada o no. */
   isRevealed(index: number): boolean {
-    return this.revealedSet().has(index);
+    return this.visibleAnswers().has(index);
+  }
+
+  /** true si la respuesta se mostró sin que nadie la acertara. */
+  isMissed(index: number): boolean {
+    return this.round().missed.includes(index);
   }
 
   /** true si la pregunta ya tiene respuestas reveladas o strikes. */
   wasPlayed(index: number): boolean {
     const round = this._state().rounds[index];
-    return !!round && (round.revealed.length > 0 || round.strikes > 0);
+    return !!round && round.revealed.length + round.missed.length + round.strikes > 0;
   }
 
   /** Nombre a mostrar del equipo; si el campo está vacío se usa el nombre por defecto. */
@@ -157,6 +178,7 @@ export class GameService {
     );
   }
 
+  /** Revela una acertada. Si los puntos ya se asignaron, solo la muestra (no suma ni suena). */
   reveal(index: number): void {
     if (
       !this.isHost ||
@@ -167,22 +189,41 @@ export class GameService {
     ) {
       return;
     }
-    const puntos = this.answers()[index].puntos;
-    this.updateRound((r) => ({
-      ...r,
-      revealed: [...r.revealed, index],
-      roundPoints: r.roundPoints + puntos,
-    }));
+    if (this.award()) {
+      this.updateRound((r) => ({ ...r, missed: [...r.missed, index] }));
+      return;
+    }
+    this.updateRound((r) => ({ ...r, revealed: [...r.revealed, index] }));
     this.emit({ kind: 'reveal', index });
   }
 
-  /** Suma los puntos acumulados de la ronda al equipo y los reinicia a 0. */
+  /** Muestra las respuestas que nadie acertó, sin sumar sus puntos. */
+  showMissed(): void {
+    if (!this.isHost || this.transitioning()) return;
+    const missing = this.answers().flatMap((_, i) => (this.isRevealed(i) ? [] : [i]));
+    if (missing.length) this.updateRound((r) => ({ ...r, missed: [...r.missed, ...missing] }));
+  }
+
+  /** Suma al equipo los puntos de las respuestas acertadas. */
   assignPoints(team: TeamId): void {
-    const { roundPoints } = this.round();
-    if (!this.isHost || roundPoints === 0) return;
+    if (this.roundPoints() > 0) this.changeScore('award', team, this.roundPoints());
+  }
+
+  /** Corrige a mano el puntaje de un equipo. */
+  setScore(team: TeamId, score: number): void {
+    if (!Number.isInteger(score) || score < 0) return;
+    const difference = score - this._state().scores[team];
+    if (difference !== 0) this.changeScore('edit', team, difference);
+  }
+
+  /** Revierte el último cambio de puntaje; si era una asignación, los puntos vuelven a estar en juego. */
+  undoScore(): void {
+    const last = this._state().history.at(-1);
+    if (!this.isHost || !last) return;
     this.commit((s) => ({
-      ...this.withRound(s, (r) => ({ ...r, roundPoints: 0 })),
-      scores: { ...s.scores, [team]: s.scores[team] + roundPoints },
+      ...s,
+      scores: { ...s.scores, [last.team]: s.scores[last.team] - last.points },
+      history: s.history.slice(0, -1),
     }));
   }
 
@@ -309,6 +350,18 @@ export class GameService {
   private withRound(s: GameState, update: (r: RoundState) => RoundState): GameState {
     const current = s.rounds[s.questionIndex] ?? EMPTY_ROUND;
     return { ...s, rounds: { ...s.rounds, [s.questionIndex]: update(current) } };
+  }
+
+  private changeScore(kind: ScoreEntry['kind'], team: TeamId, points: number): void {
+    if (!this.isHost) return;
+    this.commit((s) => ({
+      ...s,
+      scores: { ...s.scores, [team]: s.scores[team] + points },
+      history: [
+        ...s.history,
+        { kind, team, points, questionIndex: s.questionIndex, at: new Date().toISOString() },
+      ],
+    }));
   }
 
   private updateRound(update: (r: RoundState) => RoundState): void {
