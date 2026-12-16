@@ -9,6 +9,7 @@ import {
   Pregunta,
   Respuesta,
   Role,
+  RoundState,
   SyncMessage,
   TeamId,
 } from '../models/game.models';
@@ -18,14 +19,15 @@ import { SyncService } from './sync.service';
 const createInitialState = (): GameState => ({
   deck: null,
   questionIndex: 0,
-  revealed: [],
+  rounds: {},
+  transitioning: false,
   scores: { A: 0, B: 0 },
   teamNames: { ...GAME_CONFIG.defaultTeamNames },
-  roundPoints: 0,
-  strikes: 0,
   timerSeconds: GAME_CONFIG.timerSeconds,
   timerRunning: false,
 });
+
+const EMPTY_ROUND: RoundState = { revealed: [], roundPoints: 0, strikes: 0 };
 
 interface DeckLoad {
   status: LoadStatus;
@@ -47,7 +49,6 @@ export class GameService {
   private readonly _state = signal<GameState>(createInitialState());
   private readonly _questions = signal<readonly Pregunta[]>([]);
   private readonly _loadStatus = signal<LoadStatus>('loading');
-  private readonly _transitioning = signal(false);
   private readonly eventsSubject = new Subject<GameEvent>();
 
   private role: Role | null = null;
@@ -59,12 +60,13 @@ export class GameService {
   readonly state = this._state.asReadonly();
   readonly loadStatus = this._loadStatus.asReadonly();
   readonly connectionStatus = this.sync.status;
-  /** true mientras se voltean las tarjetas antes de cambiar de pregunta (solo presentador). */
-  readonly transitioning = this._transitioning.asReadonly();
+  /** true mientras se voltean las tarjetas antes de cambiar de pregunta. */
+  readonly transitioning = computed(() => this._state().transitioning);
   /** Eventos efímeros (reveal/strike/timeUp) recibidos del presentador. */
   readonly events$ = this.eventsSubject.asObservable();
 
   private readonly deck = computed(() => this._state().deck);
+  readonly questions = this._questions.asReadonly();
   readonly totalQuestions = computed(() => this._questions().length);
   readonly question = computed<Pregunta | undefined>(
     () => this._questions()[this._state().questionIndex],
@@ -75,8 +77,13 @@ export class GameService {
   readonly isLastQuestion = computed(
     () => this._state().questionIndex >= this._questions().length - 1,
   );
-  readonly strikesMaxed = computed(() => this._state().strikes >= GAME_CONFIG.maxStrikes);
-  private readonly revealedSet = computed(() => new Set(this._state().revealed));
+  /** Ronda visible: vacía mientras se cambia de pregunta, para que las tarjetas se volteen. */
+  readonly round = computed<RoundState>(() => {
+    const { rounds, questionIndex, transitioning } = this._state();
+    return (transitioning ? undefined : rounds[questionIndex]) ?? EMPTY_ROUND;
+  });
+  readonly strikesMaxed = computed(() => this.round().strikes >= GAME_CONFIG.maxStrikes);
+  private readonly revealedSet = computed(() => new Set(this.round().revealed));
   readonly timerLabel = computed(() => {
     const s = this._state().timerSeconds;
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -100,6 +107,12 @@ export class GameService {
 
   isRevealed(index: number): boolean {
     return this.revealedSet().has(index);
+  }
+
+  /** true si la pregunta ya tiene respuestas reveladas o strikes. */
+  wasPlayed(index: number): boolean {
+    const round = this._state().rounds[index];
+    return !!round && (round.revealed.length > 0 || round.strikes > 0);
   }
 
   /** Nombre a mostrar del equipo; si el campo está vacío se usa el nombre por defecto. */
@@ -131,7 +144,7 @@ export class GameService {
   // ── Acciones del presentador ──────────────────────────────
   /** Elegir un mazo inicia una partida nueva (conserva los nombres de equipo). */
   selectDeck(deck: string): void {
-    if (!this.isHost || this._transitioning()) return;
+    if (!this.isHost || this.transitioning()) return;
     this.stopTimerLoop();
     this.commit((s) => ({ ...createInitialState(), teamNames: s.teamNames, deck }));
   }
@@ -139,7 +152,7 @@ export class GameService {
   reveal(index: number): void {
     if (
       !this.isHost ||
-      this._transitioning() ||
+      this.transitioning() ||
       index < 0 ||
       index >= this.answers().length ||
       this.isRevealed(index)
@@ -147,21 +160,21 @@ export class GameService {
       return;
     }
     const puntos = this.answers()[index].puntos;
-    this.commit((s) => ({
-      ...s,
-      revealed: [...s.revealed, index],
-      roundPoints: s.roundPoints + puntos,
+    this.updateRound((r) => ({
+      ...r,
+      revealed: [...r.revealed, index],
+      roundPoints: r.roundPoints + puntos,
     }));
     this.emit({ kind: 'reveal', index });
   }
 
   /** Suma los puntos acumulados de la ronda al equipo y los reinicia a 0. */
   assignPoints(team: TeamId): void {
-    if (!this.isHost || this._state().roundPoints === 0) return;
+    const { roundPoints } = this.round();
+    if (!this.isHost || roundPoints === 0) return;
     this.commit((s) => ({
-      ...s,
-      scores: { ...s.scores, [team]: s.scores[team] + s.roundPoints },
-      roundPoints: 0,
+      ...this.withRound(s, (r) => ({ ...r, roundPoints: 0 })),
+      scores: { ...s.scores, [team]: s.scores[team] + roundPoints },
     }));
   }
 
@@ -173,16 +186,16 @@ export class GameService {
   }
 
   strike(): void {
-    if (!this.isHost || this.strikesMaxed()) return;
-    this.commit((s) => ({ ...s, strikes: s.strikes + 1 }));
-    this.emit({ kind: 'strike', count: this._state().strikes });
+    if (!this.isHost || this.transitioning() || this.strikesMaxed()) return;
+    this.updateRound((r) => ({ ...r, strikes: r.strikes + 1 }));
+    this.emit({ kind: 'strike', count: this.round().strikes });
   }
 
-  /** Limpia respuestas, puntos de ronda, strikes y temporizador. Conserva puntajes y nombres. */
+  /** Limpia la pregunta actual (respuestas, puntos de ronda y strikes) y el temporizador. Conserva puntajes y nombres. */
   clearBoard(): void {
-    if (!this.isHost) return;
+    if (!this.isHost || this.transitioning()) return;
     this.stopTimerLoop();
-    this.commit((s) => this.resetRound(s));
+    this.commit((s) => this.withRound(this.withTimerReset(s), () => EMPTY_ROUND));
   }
 
   nextQuestion(): void {
@@ -229,40 +242,47 @@ export class GameService {
 
   /**
    * Cambio de pregunta en dos fases:
-   * 1) Se voltean las tarjetas y se resetean los marcadores temporales (la pregunta actual sigue activa).
-   * 2) Al terminar la animación se cambia el índice y se notifica a las demás vistas.
+   * 1) Se voltean las tarjetas (la pregunta actual sigue activa y su ronda queda guardada).
+   * 2) Al terminar la animación se cambia el índice; si la pregunta ya se jugó, aparece como quedó.
    */
-  private goToQuestion(target: number): void {
-    if (!this.isHost || this._transitioning() || target < 0 || target >= this._questions().length) {
+  goToQuestion(target: number): void {
+    if (
+      !this.isHost ||
+      this.transitioning() ||
+      target === this._state().questionIndex ||
+      target < 0 ||
+      target >= this._questions().length
+    ) {
       return;
     }
 
     this.stopTimerLoop();
-    this._transitioning.set(true);
-    this.commit((s) => this.resetRound(s));
+    this.commit((s) => ({ ...this.withTimerReset(s), transitioning: true }));
 
     this.transitionTimeout = setTimeout(() => {
       this.transitionTimeout = undefined;
-      this.commit((s) => ({ ...this.resetRound(s), questionIndex: target }));
-      this._transitioning.set(false);
+      this.commit((s) => ({ ...s, questionIndex: target, transitioning: false }));
     }, GAME_CONFIG.questionChangeDelayMs);
   }
 
   private cancelTransition(): void {
     clearTimeout(this.transitionTimeout);
     this.transitionTimeout = undefined;
-    this._transitioning.set(false);
+    if (this.transitioning()) this._state.update((s) => ({ ...s, transitioning: false }));
   }
 
-  private resetRound(s: GameState): GameState {
-    return {
-      ...s,
-      revealed: [],
-      roundPoints: 0,
-      strikes: 0,
-      timerSeconds: GAME_CONFIG.timerSeconds,
-      timerRunning: false,
-    };
+  private withTimerReset(s: GameState): GameState {
+    return { ...s, timerSeconds: GAME_CONFIG.timerSeconds, timerRunning: false };
+  }
+
+  /** Copia del estado con la ronda de la pregunta actual modificada. */
+  private withRound(s: GameState, update: (r: RoundState) => RoundState): GameState {
+    const current = s.rounds[s.questionIndex] ?? EMPTY_ROUND;
+    return { ...s, rounds: { ...s.rounds, [s.questionIndex]: update(current) } };
+  }
+
+  private updateRound(update: (r: RoundState) => RoundState): void {
+    this.commit((s) => this.withRound(s, update));
   }
 
   private tick(): void {
@@ -297,7 +317,12 @@ export class GameService {
   /** Al (re)autenticarse, el host retoma el estado guardado en el servidor, si existe. */
   private adopt(snapshot: GameState | null): void {
     this.stopTimerLoop();
-    this.commit((s) => (snapshot ? { ...snapshot, timerRunning: false } : s));
+    this.cancelTransition();
+    this.commit((s) =>
+      snapshot
+        ? { ...createInitialState(), ...snapshot, timerRunning: false, transitioning: false }
+        : s,
+    );
   }
 
   private handleMessage(msg: SyncMessage): void {
@@ -306,7 +331,7 @@ export class GameService {
         if (this.isHost) this.adopt(msg.state);
         break;
       case 'STATE':
-        if (this.role === 'viewer') this._state.set(msg.state);
+        if (this.role === 'viewer') this._state.set({ ...createInitialState(), ...msg.state });
         break;
       case 'EVENT':
         if (this.role === 'viewer') this.eventsSubject.next(msg.event);

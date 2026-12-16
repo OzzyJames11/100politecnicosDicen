@@ -5,7 +5,7 @@ export interface Respuesta {
 }
 
 export interface Pregunta {
-  readonly id: number;
+  readonly id: number | string;
   readonly pregunta: string;
   readonly respuestas: readonly Respuesta[];
 }
@@ -20,19 +20,27 @@ export type ConnectionStatus = 'closed' | 'connecting' | 'open' | 'denied';
 export type TeamId = 'A' | 'B';
 export type Role = 'host' | 'viewer';
 
+/** Lo jugado en una pregunta. Se conserva para poder volver a ella tal como quedó. */
+export interface RoundState {
+  /** Índices de las respuestas acertadas. */
+  revealed: number[];
+  /** Puntos acumulados de la ronda, aún sin asignar a un equipo. */
+  roundPoints: number;
+  strikes: number;
+}
+
 /** Estado serializable del juego: única fuente de verdad (la mantiene el presentador). */
 export interface GameState {
   /** Mazo (colección de MongoDB) activo; null = aún sin elegir. */
   deck: string | null;
   questionIndex: number;
-  /** Índices de las respuestas reveladas. */
-  revealed: number[];
+  /** Rondas jugadas, por índice de pregunta. */
+  rounds: Record<number, RoundState>;
+  /** true mientras se voltean las tarjetas antes de cambiar de pregunta. */
+  transitioning: boolean;
   scores: Record<TeamId, number>;
   /** Nombres editables de los equipos (puede quedar vacío: se usa el nombre por defecto). */
   teamNames: Record<TeamId, string>;
-  /** Puntos acumulados de la ronda, aún sin asignar a un equipo. */
-  roundPoints: number;
-  strikes: number;
   timerSeconds: number;
   timerRunning: boolean;
 }

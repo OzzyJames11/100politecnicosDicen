@@ -133,7 +133,7 @@
         <section class="rounded-xl bg-slate-800 p-4">
           <div class="mb-3 flex items-end justify-between">
             <p class="text-sm tracking-widest text-amber-400 uppercase">Puntos en juego</p>
-            <p class="text-5xl font-black tabular-nums">{{ game.state().roundPoints }}</p>
+            <p class="text-5xl font-black tabular-nums">{{ game.round().roundPoints }}</p>
           </div>
           <div class="grid grid-cols-2 gap-2 lg:flex lg:flex-col">
             @for (team of teams; track team.id) {
@@ -141,7 +141,7 @@
                 type="button"
                 class="btn flex min-h-16 w-full flex-col lg:flex-row items-center justify-center lg:justify-between overflow-hidden px-4"
                 [class]="team.buttonClass"
-                [disabled]="game.state().roundPoints === 0"
+                [disabled]="game.round().roundPoints === 0"
                 (click)="game.assignPoints(team.id)"
               >
                 <span class="w-full truncate text-sm font-bold lg:text-left">{{ game.teamName(team.id) }}</span>
@@ -156,7 +156,7 @@
           <div class="mb-3 flex items-center justify-between">
             <p class="text-sm tracking-widest text-amber-400 uppercase">Strikes</p>
             <p class="text-2xl font-black tabular-nums" [class.text-red-400]="game.strikesMaxed()">
-              {{ game.state().strikes }} / {{ maxStrikes }}
+              {{ game.round().strikes }} / {{ maxStrikes }}
             </p>
           </div>
           <button
@@ -200,6 +200,30 @@
 
         <!-- Navegación de preguntas -->
         <section class="space-y-2">
+          <div class="flex items-end gap-2">
+            <label class="flex min-w-0 flex-1 flex-col gap-1">
+              <span class="text-sm tracking-widest text-amber-400 uppercase">Ir a la pregunta</span>
+              <select
+                class="min-h-12 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 text-lg focus:border-amber-400 focus:outline-none"
+                [disabled]="!game.totalQuestions() || game.transitioning()"
+                (change)="onSelectQuestion($event)"
+              >
+                @for (question of game.questions(); track $index) {
+                  <option [value]="$index" [selected]="$index === game.state().questionIndex">
+                    {{ $index + 1 }}{{ game.wasPlayed($index) ? ' ✓' : '' }} · {{ question.pregunta }}
+                  </option>
+                }
+              </select>
+            </label>
+            <button
+              type="button"
+              class="btn min-h-12 shrink-0 bg-indigo-600 hover:bg-indigo-500"
+              [disabled]="game.isFirstQuestion() || game.transitioning()"
+              (click)="game.goToQuestion(0)"
+            >
+              Ir a la 1
+            </button>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"

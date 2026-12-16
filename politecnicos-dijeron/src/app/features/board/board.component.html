@@ -78,7 +78,7 @@
         </div>
         <div class="strike-marks">
           @for (slot of strikeSlots; track slot) {
-            <span class="mark" [class.on]="slot < game.state().strikes">X</span>
+            <span class="mark" [class.on]="slot < game.round().strikes">X</span>
           }
         </div>
       </div>
@@ -118,7 +118,7 @@
       <!-- Total de la ronda -->
       <div class="total">
         <div class="total-label">TOTAL</div>
-        <div class="total-value">{{ game.state().roundPoints }}</div>
+        <div class="total-value">{{ game.round().roundPoints }}</div>
       </div>
     </div>
   </section>

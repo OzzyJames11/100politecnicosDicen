@@ -51,6 +51,10 @@ export class PresenterComponent {
     if (deck) this.game.selectDeck(deck);
   }
 
+  protected onSelectQuestion(event: Event): void {
+    this.game.goToQuestion(Number((event.target as HTMLSelectElement).value));
+  }
+
   protected onRename(team: TeamId, event: Event): void {
     this.game.renameTeam(team, (event.target as HTMLInputElement).value);
   }
