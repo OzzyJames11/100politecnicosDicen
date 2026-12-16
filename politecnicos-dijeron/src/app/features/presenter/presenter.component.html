@@ -78,6 +78,16 @@
               }
             </select>
           </label>
+          @if (game.state().deck) {
+            <button
+              type="button"
+              class="btn mt-3 min-h-12 w-full bg-slate-600 hover:bg-slate-500"
+              [disabled]="!game.inProgress() || game.transitioning()"
+              (click)="onNewGame()"
+            >
+              Nueva partida con este mazo
+            </button>
+          }
           @if (!decks().length) {
             <p class="mt-2 text-sm text-slate-400">No hay mazos disponibles en el servidor.</p>
           }
@@ -149,7 +159,8 @@
                 [disabled]="game.roundPoints() === 0"
                 (click)="game.assignPoints(team.id)"
               >
-                <span class="w-full truncate text-center text-sm">Dar puntos a {{ game.teamName(team.id) }}</span>
+                <span class="text-xs font-semibold opacity-90">Dar puntos a</span>
+                <span class="w-full truncate text-center">{{ game.teamName(team.id) }}</span>
                 <span class="text-2xl font-black tabular-nums">{{ game.state().scores[team.id] }}</span>
               </button>
             }
@@ -165,7 +176,7 @@
             [disabled]="!game.state().history.length"
             (click)="game.undoScore()"
           >
-            ↩ Deshacer último puntaje
+            Deshacer último puntaje
           </button>
         </section>
 

@@ -63,8 +63,20 @@ export class PresenterComponent {
   }
 
   protected onSelectDeck(event: Event): void {
-    const deck = (event.target as HTMLSelectElement).value;
-    if (deck) this.game.selectDeck(deck);
+    const select = event.target as HTMLSelectElement;
+    if (this.confirmNewGame()) this.game.selectDeck(select.value);
+    else select.value = this.game.state().deck ?? '';
+  }
+
+  protected onNewGame(): void {
+    if (this.confirmNewGame()) this.game.newGame();
+  }
+
+  private confirmNewGame(): boolean {
+    return (
+      !this.game.inProgress() ||
+      confirm('Se empezará una partida nueva con los puntajes en 0. ¿Continuar?')
+    );
   }
 
   protected onSelectQuestion(event: Event): void {

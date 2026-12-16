@@ -42,6 +42,10 @@ export interface ScoreEntry {
 
 /** Estado serializable del juego: única fuente de verdad (la mantiene el presentador). */
 export interface GameState {
+  /** Identifica la partida en la base de datos; null = aún no empieza ninguna. */
+  gameId: string | null;
+  /** Aumenta con cada cambio: permite saber qué copia es la más reciente. */
+  revision: number;
   /** Mazo (colección de MongoDB) activo; null = aún sin elegir. */
   deck: string | null;
   questionIndex: number;

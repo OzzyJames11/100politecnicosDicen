@@ -145,6 +145,38 @@ describe('GameService (presentador)', () => {
     });
   });
 
+  describe('recuperación de la partida', () => {
+    const saved = (changes: Partial<GameState>): GameState => ({ ...game.state(), ...changes });
+
+    it('retoma la partida guardada en el servidor', () => {
+      const state = saved({ gameId: 'otra', scores: { A: 50, B: 20 }, timerRunning: true });
+      sync.receive({ type: 'AUTH_OK', state });
+      expect(game.state().scores).toEqual({ A: 50, B: 20 });
+      expect(game.state().timerRunning).toBe(false);
+    });
+
+    it('tras un corte conserva lo hecho sin conexión', () => {
+      const before = saved({});
+      game.reveal(0);
+      game.assignPoints('A');
+      sync.receive({ type: 'AUTH_OK', state: before });
+      expect(game.state().scores.A).toBe(40);
+    });
+
+    it('una partida nueva tiene otro id, puntajes en 0 y los mismos nombres', () => {
+      const { gameId } = game.state();
+      game.renameTeam('A', 'Sistemas');
+      game.reveal(0);
+      game.assignPoints('A');
+      vi.advanceTimersByTime(1);
+      game.newGame();
+      expect(game.state().gameId).not.toBe(gameId);
+      expect(game.state().scores).toEqual({ A: 0, B: 0 });
+      expect(game.inProgress()).toBe(false);
+      expect(game.teamName('A')).toBe('Sistemas');
+    });
+  });
+
   describe('temporizador', () => {
     it('dura 10 s por defecto y avisa al llegar a 0', () => {
       expect(game.state().timerSeconds).toBe(10);

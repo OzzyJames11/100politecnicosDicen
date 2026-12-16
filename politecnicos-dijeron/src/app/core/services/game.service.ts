@@ -18,6 +18,8 @@ import { QuestionsRepository } from './questions.repository';
 import { SyncService } from './sync.service';
 
 const createInitialState = (): GameState => ({
+  gameId: null,
+  revision: 0,
   deck: null,
   questionIndex: 0,
   rounds: {},
@@ -137,6 +139,13 @@ export class GameService {
     return !!round && round.revealed.length + round.missed.length + round.strikes > 0;
   }
 
+  /** true si ya hay algo jugado que se perdería de vista al empezar otra partida. */
+  readonly inProgress = computed(
+    () =>
+      this._state().history.length > 0 ||
+      Object.keys(this._state().rounds).some((i) => this.wasPlayed(Number(i))),
+  );
+
   /** Nombre a mostrar del equipo; si el campo está vacío se usa el nombre por defecto. */
   teamName(team: TeamId): string {
     return this._state().teamNames[team].trim() || GAME_CONFIG.defaultTeamNames[team];
@@ -173,9 +182,17 @@ export class GameService {
         ...createInitialState(),
         teamNames: s.teamNames,
         timerDuration: s.timerDuration,
+        revision: s.revision,
+        gameId: new Date().toISOString(),
         deck,
       }),
     );
+  }
+
+  /** Empieza de cero con el mismo mazo. La partida anterior queda guardada en la base de datos. */
+  newGame(): void {
+    const { deck } = this._state();
+    if (deck) this.selectDeck(deck);
   }
 
   /** Revela una acertada. Si los puntos ya se asignaron, solo la muestra (no suma ni suena). */
@@ -385,7 +402,7 @@ export class GameService {
 
   /** Aplica un cambio de estado y lo publica a las demás vistas. */
   private commit(update: (s: GameState) => GameState): void {
-    this._state.update(update);
+    this._state.update((s) => ({ ...update(s), revision: s.revision + 1 }));
     this.publish();
   }
 
@@ -397,15 +414,19 @@ export class GameService {
     this.sync.send({ type: 'EVENT', event });
   }
 
-  /** Al (re)autenticarse, el host retoma el estado guardado en el servidor, si existe. */
+  /**
+   * Al (re)autenticarse, el host retoma el estado guardado en el servidor, si existe.
+   * Si solo se cortó la conexión, conserva lo que hizo mientras estaba sin red.
+   */
   private adopt(snapshot: GameState | null): void {
     this.stopTimerLoop();
     this.cancelTransition();
-    this.commit((s) =>
-      snapshot
-        ? { ...createInitialState(), ...snapshot, timerRunning: false, transitioning: false }
-        : s,
-    );
+    this.commit((s) => {
+      const localIsNewer =
+        !snapshot || (s.gameId === snapshot.gameId && s.revision > snapshot.revision);
+      const latest = localIsNewer ? s : { ...createInitialState(), ...snapshot };
+      return { ...latest, timerRunning: false, transitioning: false };
+    });
   }
 
   private handleMessage(msg: SyncMessage): void {
